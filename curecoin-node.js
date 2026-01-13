@@ -3,40 +3,10 @@
 const bcoin = require('./lib/bcoin');
 const Network = bcoin.Network;
 
-// 1. Setup the Curecoin Network Object manually
-const curecoinParams = {
-  type: 'curecoin',
-  alias: 'cure',
-  magic: 0xe5e9e8e4,
-  port: 9911,
-  rpcPort: 9912,
-  addressPrefix: { pubkeyhash: 28, scripthash: 5 },
-  keyPrefix: { xpubkey: 0x0488b21e, xprivkey: 0x0488ade4, coinType: 28 },
-  seeds: ['138.197.211.36', 'seed.peercoin.net', 'seed2.peercoin.net'],
-  
-  // --- THE FIX: Add these empty arrays ---
-  deploys: [],
-  checkpoints: [],
-  // ---------------------------------------
+// 1. Get the pre-configured Curecoin network
+const cure = Network.get('curecoin');
 
-  // POW Settings
-  pow: {
-    targetSpacing: 4 * 60,
-    targetTimespan: 4 * 60 * 60,
-    limit: null // Set below to avoid BN errors
-  }
-};
-
-// 2. Register the Network
-Network.networks.curecoin = new Network(curecoinParams);
-const cure = Network.networks.curecoin;
-
-// 3. Fix the Big Number (Steal from mainnet to ensure type safety)
-const main = Network.get('main');
-const BN = main.pow.limit.constructor;
-cure.pow.limit = new BN('00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff', 'hex');
-
-// 4. Build Genesis Block
+// 2. Build Custom Genesis Block (Override the default)
 const genesis = new bcoin.Block();
 genesis.version = 1;
 genesis.time = 1398151422;
@@ -54,9 +24,10 @@ input.prevout.hash = Buffer.alloc(32, 0);
 input.prevout.index = 0xffffffff;
 
 const script = new bcoin.Script();
-script.pushInt(486604799); // Bits
-script.pushInt(9999);      // Nonce (Matches C++ source)
+script.pushInt(486604799); // Bits (0x1e0fffff)
+script.pushInt(9999);      // Nonce
 script.pushData(Buffer.from('This Blind Man Can Show You How To Look On The Bright Side.', 'ascii'));
+script.compile(); // CRITICAL: Compile the script before using it
 input.script = script;
 
 tx.inputs.push(input);
@@ -64,24 +35,30 @@ tx.inputs.push(input);
 const output = new bcoin.Output();
 output.value = 0;
 output.script = new bcoin.Script();
+output.script.compile(); // Compile empty script too
 tx.outputs.push(output);
 
 tx.refresh();
 genesis.txs.push(tx);
+
+// Calculate and set the merkle root
+genesis.merkleRoot = genesis.createMerkleRoot();
+
 genesis.refresh();
 
-// Inject Genesis into Network
+// 3. Override the network's genesis block with our custom one
+// Note: genesisBlock must be a hex string, genesis must be a Buffer
 cure.genesis = genesis.toRaw();
-cure.genesisBlock = genesis;
+cure.genesisBlock = genesis.toRaw().toString('hex');
 
 console.log('--- GENESIS CHECK ---');
 console.log('Calculated:', genesis.hash().toString('hex'));
 console.log('Expected:  ', '00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc');
 console.log('---------------------');
 
-// 5. Start Node
+// 4. Start Node
 const node = new bcoin.SPVNode({
-  network: 'curecoin',
+  network: 'curecoin', // We can use the string name now that we registered it
   db: 'leveldb',
   prefix: './data',
   memory: false,
