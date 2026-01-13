@@ -57,23 +57,31 @@ console.log('Expected:                  ', '00000ce427729d5393dbf9f464e7a1d2c039
 console.log('Match:', genesis.hash().reverse().toString('hex') === '00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc' ? '✅ YES' : '❌ NO');
 console.log('---------------------');
 
-// 4. Start Node with Curecoin protocol version
-const node = new bcoin.SPVNode({
+// 4. Start FULL Node (SPV requires BIP37 which Curecoin doesn't support)
+const path = require('path');
+const node = new bcoin.FullNode({
   network: 'curecoin',
   db: 'leveldb',
-  prefix: './data',
+  prefix: path.resolve(__dirname, 'data'),
   memory: false,
   workers: true,
   logLevel: 'debug',
   // Curecoin uses protocol version 60009 (does NOT support BIP37 relay field)
   version: 60009,
-  // Match the official Curecoin client user agent
-  agent: '/Curecoin:2.1.0.1/',
+  // Match the official Curecoin client user agent (from packet capture)
+  agent: '/Curecoin:2.2.0.7/',
+  // CRITICAL: Announce as full node (services: 1) - Curecoin rejects SPV nodes!
+  services: 1,
+  // Curecoin does NOT support BIP37 (bloom filters) - disable it
+  bip37: false,
   // Add working peers as backups
   nodes: [
     '138.197.211.36:9911',
     '62.171.183.244:9911',
-    '160.32.81.244:9911'
+    '160.32.81.244:9911',
+    '195.240.83.199',
+    '75.49.198.211',
+    '195.240.83.199'
   ]
 });
 
@@ -82,8 +90,10 @@ console.log('Node pool options version:', node.pool ? node.pool.options.version 
 (async () => {
   try {
     const fs = require('fs');
-    if (!fs.existsSync('./data/curecoin/spvchain')) {
-        fs.mkdirSync('./data/curecoin/spvchain', { recursive: true });
+    const dataPath = path.resolve(__dirname, 'data', 'curecoin');
+    const blocksPath = path.resolve(dataPath, 'blocks');
+    if (!fs.existsSync(blocksPath)) {
+        fs.mkdirSync(blocksPath, { recursive: true });
     }
 
     await node.open();
