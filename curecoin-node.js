@@ -52,19 +52,24 @@ cure.genesis = genesis.toRaw();
 cure.genesisBlock = genesis.toRaw().toString('hex');
 
 console.log('--- GENESIS CHECK ---');
-console.log('Calculated:', genesis.hash().toString('hex'));
-console.log('Expected:  ', '00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc');
+console.log('Calculated (display order):', genesis.hash().reverse().toString('hex'));
+console.log('Expected:                  ', '00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc');
+console.log('Match:', genesis.hash().reverse().toString('hex') === '00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc' ? '✅ YES' : '❌ NO');
 console.log('---------------------');
 
-// 4. Start Node
+// 4. Start Node with Curecoin protocol version
 const node = new bcoin.SPVNode({
-  network: 'curecoin', // We can use the string name now that we registered it
+  network: 'curecoin',
   db: 'leveldb',
   prefix: './data',
   memory: false,
   workers: true,
-  logLevel: 'info'
+  logLevel: 'debug',
+  // Curecoin uses protocol version 60009 (does NOT support BIP37 relay field)
+  version: 60009
 });
+
+console.log('Node pool options version:', node.pool ? node.pool.options.version : 'pool not initialized yet');
 
 (async () => {
   try {
@@ -74,6 +79,9 @@ const node = new bcoin.SPVNode({
     }
 
     await node.open();
+    
+    console.log('After node.open(), pool version:', node.pool.options.version);
+    
     await node.connect();
     
     node.on('peer connect', (peer) => {
