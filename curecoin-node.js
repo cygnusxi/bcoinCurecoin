@@ -53,9 +53,11 @@ cure.genesis.hash = genesis.hash();
 cure.genesisBlock = genesis.toRaw().toString('hex');
 
 console.log('--- GENESIS CHECK ---');
-console.log('Calculated (display order):', genesis.hash().reverse().toString('hex'));
-console.log('Expected:                  ', '00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc');
-console.log('Match:', genesis.hash().reverse().toString('hex') === '00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc' ? '✅ YES' : '❌ NO');
+const calculatedHash = genesis.hash().reverse().toString('hex');
+const expectedHash = '00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc';
+console.log('Calculated (display order):', calculatedHash);
+console.log('Expected:                  ', expectedHash);
+console.log('Match:', calculatedHash === expectedHash ? '✅ YES' : '❌ NO');
 console.log('---------------------');
 
 // 4. Start FULL Node (SPV requires BIP37 which Curecoin doesn't support)
@@ -66,7 +68,7 @@ const node = new bcoin.FullNode({
   prefix: path.resolve(__dirname, 'data'),
   memory: false,
   workers: true,
-  logLevel: 'info',  // Reduce noise to see validation errors
+  logLevel: 'error',  // Only show critical errors
   checkpoints: true,   // Enable checkpoints for proper sync
   // Curecoin uses protocol version 60009 (does NOT support BIP37 relay field)
   version: 60009,
@@ -99,61 +101,105 @@ console.log('Node pool options version:', node.pool ? node.pool.options.version 
     }
 
     await node.open();
-    
-    console.log('After node.open(), pool version:', node.pool.options.version);
-    
     await node.connect();
-    
-    // Explicitly start sync (this might not be automatic for full nodes)
     await node.startSync();
-    console.log('✅ Sync started! Waiting for blocks...');
     
-    // Enhanced debugging for sync progress
+    console.log('✅ Node started! Beginning sync...\n');
+    
+    // Track state for clean output
+    let lastHeight = 0;
+    let lastPeerCount = 0;
+    let blocksProcessed = 0;
+    
+    // Block connected - show progress every 100 blocks
     node.chain.on('connect', (entry, block) => {
-      console.log(`🎉 BLOCK CONNECTED! Height=${entry.height} Hash=${entry.hash.toString('hex').slice(0, 16)}...`);
+      blocksProcessed++;
+      lastHeight = entry.height;
+      
+      // TEMP DEBUG: Show blocks around 240-250
+      if (entry.height >= 235 && entry.height <= 250) {
+        const progress = node.chain.getProgress();
+        console.log(`📦 Block ${entry.height.toString().padStart(7)} | Progress: ${(progress * 100).toFixed(2)}% | Hash: ${entry.hash.toString('hex').slice(0, 16)}...`);
+      }
+      
+      // Show milestone blocks
+      if (entry.height % 100 === 0 || entry.height < 10 || entry.height === 257322) {
+        const progress = node.chain.getProgress();
+        console.log(`📦 Block ${entry.height.toString().padStart(7)} | Progress: ${(progress * 100).toFixed(2)}% | Hash: ${entry.hash.toString('hex').slice(0, 16)}...`);
+      }
+      
+      // Special message at hardfork
+      if (entry.height === 257322) {
+        console.log('🔥 HARDFORK BLOCK REACHED! Transition from PoW to PoS');
+      }
     });
 
-    node.chain.on('disconnect', (entry, block) => {
-      console.log(`⚠️  BLOCK DISCONNECTED: Height=${entry.height}`);
-    });
-    
-    node.chain.on('block', (block, entry) => {
-      console.log(`📥 Block received for validation: Height=${entry ? entry.height : '?'}`);
-    });
-    
+    // Only log major chain errors (not duplicates or warnings)
     node.chain.on('error', (err) => {
-      console.error(`❌ Chain error:`, err.message);
-    });
-
-    node.on('peer connect', (peer) => {
-      console.log(`🔗 Peer connected: ${peer.hostname()}`);
-    });
-
-    node.pool.on('peer close', (peer) => {
-      console.log(`❌ Peer disconnected: ${peer.hostname()}`);
-      if (peer.error && peer.error()) {
-        const err = peer.error();
-        console.log(`   Error: ${err.message || err}`);
-        if (err.stack) console.log(err.stack);
+      // Skip duplicate errors (harmless - blocks already in DB)
+      if (err.message.includes('duplicate')) return;
+      
+      // TEMP DEBUG: Log ALL errors to see what's happening at 240-241
+      console.error(`\n❌ CHAIN ERROR: ${err.message}\n`);
+      
+      // Log critical validation errors
+      if (err.message.includes('bad-cb-amount') || 
+          err.message.includes('bad-txns') ||
+          err.message.includes('bad-blk')) {
+        console.error(`\n❌ CRITICAL ERROR: ${err.message}\n`);
       }
     });
-
-    // Debug: Watch for getheaders/getblocks messages
-    node.pool.on('packet', (packet, peer) => {
-      if (packet.cmd === 'getheaders' || packet.cmd === 'getblocks') {
-        console.log(`📤 Sending ${packet.cmd} to ${peer.hostname()}`);
+    
+    // Suppress bcoin's internal warning logs for duplicates
+    const originalWarn = node.logger.warning.bind(node.logger);
+    node.logger.warning = function(...args) {
+      const msg = args.join(' ');
+      // Skip duplicate and stack trace warnings
+      if (msg.includes('duplicate') || 
+          msg.includes('Verification failure: duplicate') ||
+          msg.includes('at Chain._add') ||
+          msg.includes('at Chain.add') ||
+          msg.includes('at async')) {
+        return;
       }
-      if (packet.cmd === 'headers' || packet.cmd === 'inv' || packet.cmd === 'block') {
-        console.log(`📥 Received ${packet.cmd} from ${peer.hostname()} (${packet.items ? packet.items.length : 1} items)`);
-      }
-    });
+      originalWarn(...args);
+    };
 
-    // Log sync status every 10 seconds
+    // Only log significant peer events (not every connect/disconnect)
+    let peerLogTimer = null;
+    const schedulePeerLog = () => {
+      if (peerLogTimer) return;
+      peerLogTimer = setTimeout(() => {
+        const currentPeers = node.pool.peers.size();
+        if (currentPeers !== lastPeerCount) {
+          console.log(`🌐 Peers: ${currentPeers}`);
+          lastPeerCount = currentPeers;
+        }
+        peerLogTimer = null;
+      }, 5000); // Batch peer changes every 5 seconds
+    };
+    
+    node.on('peer connect', schedulePeerLog);
+    node.pool.on('peer close', schedulePeerLog);
+
+    // Comprehensive status every 30 seconds
     setInterval(() => {
       const height = node.chain.height;
       const progress = node.chain.getProgress();
-      console.log(`📊 SYNC STATUS: Height=${height} Progress=${(progress * 100).toFixed(2)}% Peers=${node.pool.peers.size()}`);
-    }, 10000);
+      const peers = node.pool.peers.size();
+      const mempool = node.mempool.map.size;
+      
+      console.log(`\n━━━ SYNC STATUS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+      console.log(`  Height:   ${height.toString().padStart(7)} / ~1,170,410`);
+      console.log(`  Progress: ${(progress * 100).toFixed(2)}%`);
+      console.log(`  Peers:    ${peers}`);
+      console.log(`  Mempool:  ${mempool} transactions`);
+      if (blocksProcessed > 0) {
+        console.log(`  Rate:     ${(blocksProcessed / 30).toFixed(1)} blocks/sec`);
+        blocksProcessed = 0;
+      }
+      console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`);
+    }, 30000);
 
   } catch (e) {
     console.error('Startup error:', e.stack);
