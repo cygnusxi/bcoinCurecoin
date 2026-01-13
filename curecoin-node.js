@@ -47,8 +47,9 @@ genesis.merkleRoot = genesis.createMerkleRoot();
 genesis.refresh();
 
 // 3. Override the network's genesis block with our custom one
-// Note: genesisBlock must be a hex string, genesis must be a Buffer
-cure.genesis = genesis.toRaw();
+// IMPORTANT: Update the hash in the genesis object (needed for validation)
+cure.genesis.hash = genesis.hash();
+// genesisBlock must be a hex string for storage
 cure.genesisBlock = genesis.toRaw().toString('hex');
 
 console.log('--- GENESIS CHECK ---');
@@ -65,7 +66,8 @@ const node = new bcoin.FullNode({
   prefix: path.resolve(__dirname, 'data'),
   memory: false,
   workers: true,
-  logLevel: 'debug',
+  logLevel: 'info',  // Reduce noise to see validation errors
+  checkpoints: true,   // Enable checkpoints for proper sync
   // Curecoin uses protocol version 60009 (does NOT support BIP37 relay field)
   version: 60009,
   // Match the official Curecoin client user agent (from packet capture)
@@ -102,11 +104,81 @@ console.log('Node pool options version:', node.pool ? node.pool.options.version 
     
     await node.connect();
     
-    node.on('peer connect', (peer) => {
-      console.log(`Connected to peer: ${peer.hostname()}`);
+    // Explicitly start sync (this might not be automatic for full nodes)
+    await node.startSync();
+    console.log('✅ Sync started! Waiting for blocks...');
+    
+    // Enhanced debugging for sync progress
+    node.chain.on('connect', (entry, block) => {
+      console.log(`🎉 BLOCK CONNECTED! Height=${entry.height} Hash=${entry.hash.toString('hex').slice(0, 16)}...`);
     });
+
+    node.chain.on('disconnect', (entry, block) => {
+      console.log(`⚠️  BLOCK DISCONNECTED: Height=${entry.height}`);
+    });
+    
+    node.chain.on('block', (block, entry) => {
+      console.log(`📥 Block received for validation: Height=${entry ? entry.height : '?'}`);
+    });
+    
+    node.chain.on('error', (err) => {
+      console.error(`❌ Chain error:`, err.message);
+    });
+
+    node.on('peer connect', (peer) => {
+      console.log(`🔗 Peer connected: ${peer.hostname()}`);
+    });
+
+    node.pool.on('peer close', (peer) => {
+      console.log(`❌ Peer disconnected: ${peer.hostname()}`);
+      if (peer.error && peer.error()) {
+        const err = peer.error();
+        console.log(`   Error: ${err.message || err}`);
+        if (err.stack) console.log(err.stack);
+      }
+    });
+
+    // Debug: Watch for getheaders/getblocks messages
+    node.pool.on('packet', (packet, peer) => {
+      if (packet.cmd === 'getheaders' || packet.cmd === 'getblocks') {
+        console.log(`📤 Sending ${packet.cmd} to ${peer.hostname()}`);
+      }
+      if (packet.cmd === 'headers' || packet.cmd === 'inv' || packet.cmd === 'block') {
+        console.log(`📥 Received ${packet.cmd} from ${peer.hostname()} (${packet.items ? packet.items.length : 1} items)`);
+      }
+    });
+
+    // Log sync status every 10 seconds
+    setInterval(() => {
+      const height = node.chain.height;
+      const progress = node.chain.getProgress();
+      console.log(`📊 SYNC STATUS: Height=${height} Progress=${(progress * 100).toFixed(2)}% Peers=${node.pool.peers.size()}`);
+    }, 10000);
 
   } catch (e) {
     console.error('Startup error:', e.stack);
   }
+  
+  // Catch unhandled errors
+  process.on('unhandledRejection', (reason, promise) => {
+    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+    if (reason && reason.stack) {
+      console.error(reason.stack);
+    }
+  });
+  
+  process.on('uncaughtException', (error) => {
+    console.error('Uncaught Exception:', error);
+    if (error.stack) {
+      console.error(error.stack);
+    }
+  });
+  
+  // Add error handling to the node's socket layer
+  node.pool.on('error', (err) => {
+    console.error('Pool error:', err);
+    if (err.stack) {
+      console.error(err.stack);
+    }
+  });
 })();
