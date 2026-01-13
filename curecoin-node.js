@@ -68,6 +68,7 @@ const node = new bcoin.FullNode({
   prefix: path.resolve(__dirname, 'data'),
   memory: false,
   workers: true,
+  workerSize: 8,       // Increase worker threads for parallel processing
   logLevel: 'error',  // Only show critical errors
   checkpoints: true,   // Enable checkpoints for proper sync
   // Curecoin uses protocol version 60009 (does NOT support BIP37 relay field)
@@ -78,6 +79,10 @@ const node = new bcoin.FullNode({
   services: 1,
   // Curecoin does NOT support BIP37 (bloom filters) - disable it
   bip37: false,
+  // Performance optimizations for faster sync
+  maxOutbound: 16,     // More outbound connections for faster block download
+  maxInbound: 32,      // Allow more inbound connections
+  cacheSize: 100,      // Increase cache size (MB) to reduce disk I/O
   // Add working peers as backups
   nodes: [
     '138.197.211.36:9911',
@@ -122,10 +127,15 @@ console.log('Node pool options version:', node.pool ? node.pool.options.version 
         console.log(`📦 Block ${entry.height.toString().padStart(7)} | Progress: ${(progress * 100).toFixed(2)}% | Hash: ${entry.hash.toString('hex').slice(0, 16)}...`);
       }
       
-      // Show milestone blocks
-      if (entry.height % 100 === 0 || entry.height < 10 || entry.height === 257322) {
+      // Show milestone blocks - every 50 blocks for faster feedback
+      if (entry.height % 50 === 0 || entry.height < 10 || entry.height === 257322) {
         const progress = node.chain.getProgress();
         console.log(`📦 Block ${entry.height.toString().padStart(7)} | Progress: ${(progress * 100).toFixed(2)}% | Hash: ${entry.hash.toString('hex').slice(0, 16)}...`);
+      }
+      
+      // Show incremental progress every 10 blocks (no newline - updates in place)
+      if (entry.height % 10 === 0 && entry.height % 50 !== 0) {
+        process.stdout.write(`\r   ⏳ Syncing... Block ${entry.height.toString().padStart(7)} (${(entry.height / 1170410 * 100).toFixed(2)}%)     `);
       }
       
       // Special message at hardfork
@@ -182,24 +192,34 @@ console.log('Node pool options version:', node.pool ? node.pool.options.version 
     node.on('peer connect', schedulePeerLog);
     node.pool.on('peer close', schedulePeerLog);
 
-    // Comprehensive status every 30 seconds
+    // Comprehensive status every 15 seconds (more frequent updates)
     setInterval(() => {
       const height = node.chain.height;
       const progress = node.chain.getProgress();
       const peers = node.pool.peers.size();
       const mempool = node.mempool.map.size;
       
+      // Clear the progress line if present
+      process.stdout.write('\r' + ' '.repeat(80) + '\r');
+      
       console.log(`\n━━━ SYNC STATUS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
-      console.log(`  Height:   ${height.toString().padStart(7)} / ~1,170,410`);
-      console.log(`  Progress: ${(progress * 100).toFixed(2)}%`);
+      console.log(`  Height:   ${height.toString().padStart(7)} / ~1,170,410 (${(height / 1170410 * 100).toFixed(2)}%)`);
       console.log(`  Peers:    ${peers}`);
       console.log(`  Mempool:  ${mempool} transactions`);
       if (blocksProcessed > 0) {
-        console.log(`  Rate:     ${(blocksProcessed / 30).toFixed(1)} blocks/sec`);
+        const rate = blocksProcessed / 15;
+        const blocksRemaining = 1170410 - height;
+        const minutesRemaining = Math.floor(blocksRemaining / (rate * 60));
+        const hoursRemaining = Math.floor(minutesRemaining / 60);
+        const minsRemaining = minutesRemaining % 60;
+        console.log(`  Rate:     ${rate.toFixed(1)} blocks/sec`);
+        if (rate > 0 && blocksRemaining > 0) {
+          console.log(`  ETA:      ~${hoursRemaining}h ${minsRemaining}m remaining`);
+        }
         blocksProcessed = 0;
       }
       console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`);
-    }, 30000);
+    }, 15000);
 
   } catch (e) {
     console.error('Startup error:', e.stack);
