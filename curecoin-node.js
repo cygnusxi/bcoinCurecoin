@@ -66,7 +66,15 @@ const node = new bcoin.SPVNode({
   workers: true,
   logLevel: 'debug',
   // Curecoin uses protocol version 60009 (does NOT support BIP37 relay field)
-  version: 60009
+  version: 60009,
+  // Match the official Curecoin client user agent
+  agent: '/Curecoin:2.1.0.1/',
+  // Add working peers as backups
+  nodes: [
+    '138.197.211.36:9911',
+    '62.171.183.244:9911',
+    '160.32.81.244:9911'
+  ]
 });
 
 console.log('Node pool options version:', node.pool ? node.pool.options.version : 'pool not initialized yet');
