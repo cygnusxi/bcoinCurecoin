@@ -2,6 +2,7 @@
 
 const bcoin = require('./lib/bcoin');
 const Network = bcoin.Network;
+const walletPlugin = require('./lib/wallet/plugin');
 
 // 1. Get the pre-configured Curecoin network
 const cure = Network.get('curecoin');
@@ -60,7 +61,7 @@ console.log('Expected:                  ', expectedHash);
 console.log('Match:', calculatedHash === expectedHash ? '✅ YES' : '❌ NO');
 console.log('---------------------');
 
-// 4. Start FULL Node (SPV requires BIP37 which Curecoin doesn't support)
+// 4. Start FULL Node with Wallet (SPV requires BIP37 which Curecoin doesn't support)
 const path = require('path');
 const node = new bcoin.FullNode({
   network: 'curecoin',
@@ -91,7 +92,14 @@ const node = new bcoin.FullNode({
     '195.240.83.199',
     '75.49.198.211',
     '195.240.83.199'
-  ]
+  ],
+  // Wallet configuration
+  plugins: [walletPlugin],
+  loader: require,
+  wallet: true,
+  walletAuth: false,      // Disable API key for easier local access
+  walletHttpPort: 9913,   // Match Curecoin's default wallet port
+  witness: false          // Disable SegWit - Curecoin uses legacy addresses only
 });
 
 console.log('Node pool options version:', node.pool ? node.pool.options.version : 'pool not initialized yet');
@@ -110,6 +118,13 @@ console.log('Node pool options version:', node.pool ? node.pool.options.version 
     await node.startSync();
     
     console.log('✅ Node started! Beginning sync...\n');
+    
+    // Wait for wallet to be ready
+    if (node.has('walletdb')) {
+      console.log('💼 Wallet system enabled');
+      console.log('   Wallet HTTP API: http://localhost:9913');
+      console.log('   Use bcoin-cli or bwallet-cli to interact with wallet\n');
+    }
     
     // Track state for clean output
     let lastHeight = 0;

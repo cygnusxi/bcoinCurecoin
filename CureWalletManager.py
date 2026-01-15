@@ -1,0 +1,262 @@
+"""
+Curecoin Wallet Manager
+Comprehensive tool for managing Curecoin wallets via bcoin HTTP API
+"""
+import requests
+import json
+import sys
+
+# Configuration
+WALLET_URL = 'http://127.0.0.1:9913'
+API_KEY = 'x'
+
+def rpc(method, endpoint, data=None, silent=False):
+    """Make HTTP request to wallet API"""
+    url = f"{WALLET_URL}{endpoint}"
+    auth = ('x', API_KEY)
+    headers = {'Content-Type': 'application/json'}
+    
+    try:
+        if not silent:
+            print(f"   → {method} {endpoint}")
+        
+        if method == 'GET':
+            response = requests.get(url, auth=auth, headers=headers)
+        elif method == 'POST':
+            response = requests.post(url, json=data, auth=auth, headers=headers)
+        elif method == 'PUT':
+            response = requests.put(url, json=data, auth=auth, headers=headers)
+        elif method == 'DELETE':
+            response = requests.delete(url, auth=auth, headers=headers)
+        
+        return response.json(), response.status_code
+    except requests.exceptions.ConnectionError:
+        return {"error": "Cannot connect to wallet server"}, 0
+    except Exception as e:
+        return {"error": str(e)}, 0
+
+def list_wallets():
+    """List all wallets"""
+    print("\n=== ALL WALLETS ===")
+    result, status = rpc('GET', '/wallet', silent=True)
+    if status == 200:
+        wallets = result
+        if wallets:
+            for wallet_id in wallets:
+                wallet, _ = rpc('GET', f'/wallet/{wallet_id}', silent=True)
+                print(f"\n  • {wallet_id}")
+                print(f"    WID: {wallet.get('wid')}")
+                print(f"    Watch Only: {wallet.get('watchOnly', False)}")
+                
+                # Get balance
+                balance, _ = rpc('GET', f'/wallet/{wallet_id}/balance', silent=True)
+                if balance:
+                    confirmed = balance.get('confirmed', 0) / 1e8
+                    print(f"    Balance: {confirmed:.8f} CURE")
+        else:
+            print("  No wallets found")
+    else:
+        print(f"  ❌ Error: {result}")
+
+def wallet_info(wallet_id='primary'):
+    """Get detailed wallet information"""
+    print(f"\n=== WALLET INFO: {wallet_id} ===")
+    
+    wallet, status = rpc('GET', f'/wallet/{wallet_id}')
+    if status != 200:
+        print(f"❌ Wallet not found: {wallet}")
+        return
+    
+    print(f"\nGeneral:")
+    print(f"  WID: {wallet.get('wid')}")
+    print(f"  Watch Only: {wallet.get('watchOnly', False)}")
+    
+    # Get balance
+    balance, status = rpc('GET', f'/wallet/{wallet_id}/balance', silent=True)
+    if status == 200:
+        print(f"\nBalance:")
+        print(f"  Confirmed:   {balance.get('confirmed', 0) / 1e8:.8f} CURE")
+        print(f"  Unconfirmed: {balance.get('unconfirmed', 0) / 1e8:.8f} CURE")
+        print(f"  Total:       {(balance.get('confirmed', 0) + balance.get('unconfirmed', 0)) / 1e8:.8f} CURE")
+    
+    # Get account info
+    account, status = rpc('GET', f'/wallet/{wallet_id}/account/default', silent=True)
+    if status == 200:
+        print(f"\nDefault Account:")
+        print(f"  Receive Address: {account.get('receiveAddress')}")
+        print(f"  Receive Depth: {account.get('receiveDepth', 0)}")
+        print(f"  Change Depth: {account.get('changeDepth', 0)}")
+
+def get_new_address(wallet_id='primary', account='default'):
+    """Generate a new receive address"""
+    print(f"\n=== NEW ADDRESS: {wallet_id}/{account} ===")
+    
+    result, status = rpc('POST', f'/wallet/{wallet_id}/address', {
+        'account': account
+    })
+    
+    if status == 200:
+        address = result.get('address')
+        print(f"\n  📬 New Address: {address}")
+        if address and address.startswith('B'):
+            print(f"     ✅ Valid Curecoin address")
+        return address
+    else:
+        print(f"  ❌ Error: {result}")
+        return None
+
+def list_transactions(wallet_id='primary', limit=10):
+    """List recent transactions"""
+    print(f"\n=== TRANSACTIONS: {wallet_id} (last {limit}) ===")
+    
+    result, status = rpc('GET', f'/wallet/{wallet_id}/tx/history?limit={limit}', silent=True)
+    
+    if status == 200:
+        txs = result
+        if txs:
+            for tx in txs:
+                print(f"\n  TX: {tx.get('hash', 'Unknown')[:16]}...")
+                print(f"     Height: {tx.get('height', 'Unconfirmed')}")
+                print(f"     Confirmations: {tx.get('confirmations', 0)}")
+                print(f"     Time: {tx.get('time', 'Unknown')}")
+        else:
+            print("  No transactions found")
+    else:
+        print(f"  ❌ Error: {result}")
+
+def send_coins(wallet_id='primary', to_address='', amount=0.0, passphrase=''):
+    """Send coins (requires unlocked wallet)"""
+    print(f"\n=== SEND COINS: {wallet_id} ===")
+    
+    if not to_address or amount <= 0:
+        print("❌ Invalid parameters. Usage: send <address> <amount>")
+        return
+    
+    # Convert amount to satoshis
+    amount_satoshis = int(amount * 1e8)
+    
+    data = {
+        'outputs': [{
+            'address': to_address,
+            'value': amount_satoshis
+        }]
+    }
+    
+    if passphrase:
+        data['passphrase'] = passphrase
+    
+    print(f"  Sending {amount} CURE to {to_address}")
+    result, status = rpc('POST', f'/wallet/{wallet_id}/send', data)
+    
+    if status == 200:
+        print(f"  ✅ Transaction sent!")
+        print(f"     TX Hash: {result.get('hash')}")
+        return result
+    else:
+        print(f"  ❌ Error: {result}")
+        return None
+
+def create_wallet(wallet_id, passphrase=''):
+    """Create a new wallet"""
+    print(f"\n=== CREATE WALLET: {wallet_id} ===")
+    
+    data = {
+        'witness': False,      # CRITICAL: Curecoin does NOT support SegWit
+        'watchOnly': False
+    }
+    
+    if passphrase:
+        data['passphrase'] = passphrase
+    
+    result, status = rpc('PUT', f'/wallet/{wallet_id}', data)
+    
+    if status == 200:
+        print(f"  ✅ Wallet '{wallet_id}' created!")
+        print(f"     WID: {result.get('wid')}")
+        
+        # Get first address
+        account, _ = rpc('GET', f'/wallet/{wallet_id}/account/default', silent=True)
+        if account:
+            print(f"     Address: {account.get('receiveAddress')}")
+        return result
+    else:
+        print(f"  ❌ Error: {result}")
+        return None
+
+def show_help():
+    """Show available commands"""
+    print("\n=== CURECOIN WALLET MANAGER ===")
+    print("\nAvailable Commands:")
+    print("  python CureWalletManager.py list              - List all wallets")
+    print("  python CureWalletManager.py info [wallet]     - Show wallet details")
+    print("  python CureWalletManager.py address [wallet]  - Generate new address")
+    print("  python CureWalletManager.py balance [wallet]  - Show wallet balance")
+    print("  python CureWalletManager.py txs [wallet]      - List transactions")
+    print("  python CureWalletManager.py create <name>     - Create new wallet")
+    print("  python CureWalletManager.py send <addr> <amt> - Send coins (from primary)")
+    print("\nDefault wallet: 'primary'")
+
+def main():
+    if len(sys.argv) < 2:
+        show_help()
+        return
+    
+    command = sys.argv[1].lower()
+    
+    # Check connection
+    _, status = rpc('GET', '/', silent=True)
+    if status != 200:
+        print("❌ Cannot connect to wallet server. Is the node running?")
+        print(f"   Expected: {WALLET_URL}")
+        return
+    
+    if command == 'help':
+        show_help()
+    
+    elif command == 'list':
+        list_wallets()
+    
+    elif command == 'info':
+        wallet_id = sys.argv[2] if len(sys.argv) > 2 else 'primary'
+        wallet_info(wallet_id)
+    
+    elif command == 'address':
+        wallet_id = sys.argv[2] if len(sys.argv) > 2 else 'primary'
+        get_new_address(wallet_id)
+    
+    elif command == 'balance':
+        wallet_id = sys.argv[2] if len(sys.argv) > 2 else 'primary'
+        balance, status = rpc('GET', f'/wallet/{wallet_id}/balance')
+        if status == 200:
+            print(f"\n💰 Balance for '{wallet_id}':")
+            print(f"   Confirmed:   {balance.get('confirmed', 0) / 1e8:.8f} CURE")
+            print(f"   Unconfirmed: {balance.get('unconfirmed', 0) / 1e8:.8f} CURE")
+        else:
+            print(f"❌ Error: {balance}")
+    
+    elif command == 'txs' or command == 'transactions':
+        wallet_id = sys.argv[2] if len(sys.argv) > 2 else 'primary'
+        limit = int(sys.argv[3]) if len(sys.argv) > 3 else 10
+        list_transactions(wallet_id, limit)
+    
+    elif command == 'create':
+        if len(sys.argv) < 3:
+            print("❌ Usage: python CureWalletManager.py create <wallet_name>")
+            return
+        wallet_id = sys.argv[2]
+        create_wallet(wallet_id)
+    
+    elif command == 'send':
+        if len(sys.argv) < 4:
+            print("❌ Usage: python CureWalletManager.py send <address> <amount>")
+            return
+        to_address = sys.argv[2]
+        amount = float(sys.argv[3])
+        send_coins('primary', to_address, amount)
+    
+    else:
+        print(f"❌ Unknown command: {command}")
+        show_help()
+
+if __name__ == '__main__':
+    main()
