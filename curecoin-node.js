@@ -115,11 +115,13 @@ console.log('Node pool options version:', node.pool ? node.pool.options.version 
     let lastHeight = 0;
     let lastPeerCount = 0;
     let blocksProcessed = 0;
+    let lastHeightTimestamp = Date.now();
     
     // Block connected - show progress every 100 blocks
     node.chain.on('connect', (entry, block) => {
       blocksProcessed++;
       lastHeight = entry.height;
+      lastHeightTimestamp = Date.now();
       
       // TEMP DEBUG: Show blocks around 240-250
       if (entry.height >= 235 && entry.height <= 250) {
@@ -182,7 +184,8 @@ console.log('Node pool options version:', node.pool ? node.pool.options.version 
       peerLogTimer = setTimeout(() => {
         const currentPeers = node.pool.peers.size();
         if (currentPeers !== lastPeerCount) {
-          console.log(`🌐 Peers: ${currentPeers}`);
+          const timestamp = new Date().toLocaleTimeString('en-US', { hour12: false });
+          console.log(`[${timestamp}] 🌐 Peers: ${currentPeers}`);
           lastPeerCount = currentPeers;
         }
         peerLogTimer = null;
@@ -192,17 +195,26 @@ console.log('Node pool options version:', node.pool ? node.pool.options.version 
     node.on('peer connect', schedulePeerLog);
     node.pool.on('peer close', schedulePeerLog);
 
+    // Log pool-level errors explicitly.
+    node.pool.on('error', (err) => {
+      console.error('Pool error:', err && err.message ? err.message : err);
+      if (err && err.stack)
+        console.error(err.stack);
+    });
+
     // Comprehensive status every 15 seconds (more frequent updates)
     setInterval(() => {
       const height = node.chain.height;
       const progress = node.chain.getProgress();
       const peers = node.pool.peers.size();
       const mempool = node.mempool.map.size;
+      const timestamp = new Date().toLocaleTimeString('en-US', { hour12: false });
+      const now = Date.now();
       
       // Clear the progress line if present
       process.stdout.write('\r' + ' '.repeat(80) + '\r');
       
-      console.log(`\n━━━ SYNC STATUS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+      console.log(`\n━━━ SYNC STATUS [${timestamp}] ━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
       console.log(`  Height:   ${height.toString().padStart(7)} / ~1,170,410 (${(height / 1170410 * 100).toFixed(2)}%)`);
       console.log(`  Peers:    ${peers}`);
       console.log(`  Mempool:  ${mempool} transactions`);
@@ -217,6 +229,47 @@ console.log('Node pool options version:', node.pool ? node.pool.options.version 
           console.log(`  ETA:      ~${hoursRemaining}h ${minsRemaining}m remaining`);
         }
         blocksProcessed = 0;
+      }
+
+      // If sync stalls, kick the pool to resync and dump pool state.
+      if (!node.chain.synced && height === lastHeight) {
+        const stallMs = now - lastHeightTimestamp;
+        if (stallMs >= 120000) {
+          console.log(`⚠️  Sync stalled at height ${height}. Forcing resync...`);
+          let loader = node.pool.peers.load;
+          const loaderHost = loader ? loader.hostname() : 'none';
+          const blockQueue = node.pool.blockMap ? node.pool.blockMap.size : 0;
+          const orphanCount = node.chain.orphanMap ? node.chain.orphanMap.size : 0;
+          console.log(`    Loader: ${loaderHost} | Pending blocks: ${blockQueue} | Orphans: ${orphanCount}`);
+
+          if (!loader) {
+            // Try to promote an existing outbound peer as loader.
+            for (let peer = node.pool.peers.head(); peer; peer = peer.next) {
+              if (peer.outbound && !peer.destroyed) {
+                console.log(`    Promoting loader peer: ${peer.hostname()}`);
+                if (typeof node.pool.setLoader === 'function')
+                  node.pool.setLoader(peer);
+                loader = peer;
+                break;
+              }
+            }
+            // If none are available, try to add a new loader.
+            if (!loader && typeof node.pool.addLoader === 'function') {
+              console.log('    No outbound peers available; adding loader peer...');
+              node.pool.addLoader();
+            }
+          }
+
+          if (node.pool && typeof node.pool.fillOutbound === 'function')
+            node.pool.fillOutbound();
+          if (node.pool && typeof node.pool.forceSync === 'function') {
+            node.pool.forceSync();
+          }
+          lastHeightTimestamp = now;
+        }
+      } else if (height !== lastHeight) {
+        lastHeight = height;
+        lastHeightTimestamp = now;
       }
       console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`);
     }, 15000);

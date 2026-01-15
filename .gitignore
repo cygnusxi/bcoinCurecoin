@@ -34,3 +34,4 @@ dist/
 
 # Curecoin Database files (Don't commit your blockchain!)
 data/
+CurecoinSource-master/
