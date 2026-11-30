@@ -112,7 +112,7 @@ def display_transaction(tx, is_new=False):
     else:
         print(f"   ✅ Fully confirmed ({confirmations} blocks)")
     
-    print(f"   Value: {outputs_value / 1e8:.8f} CURE")
+    print(f"   Value: {outputs_value / 1e6:.6f} CURE")
 
 def monitor_loop(interval=10):
     """Main monitoring loop"""
@@ -131,9 +131,9 @@ def monitor_loop(interval=10):
     
     print(f"💼 Monitoring wallet: {WALLET_ID}")
     print(f"📬 Receive address: {info['address']}")
-    print(f"💰 Current balance: {info['total'] / 1e8:.8f} CURE")
-    print(f"   - Confirmed:   {info['confirmed'] / 1e8:.8f} CURE")
-    print(f"   - Unconfirmed: {info['unconfirmed'] / 1e8:.8f} CURE")
+    print(f"💰 Current balance: {info['total'] / 1e6:.6f} CURE")
+    print(f"   - Confirmed:   {info['confirmed'] / 1e6:.6f} CURE")
+    print(f"   - Unconfirmed: {info['unconfirmed'] / 1e6:.6f} CURE")
     print(f"\n{'='*60}")
     print(f"Watching for new transactions (checking every {interval}s)...")
     print(f"Press Ctrl+C to stop\n")
@@ -163,9 +163,9 @@ def monitor_loop(interval=10):
                 
                 timestamp = datetime.now().strftime('%H:%M:%S')
                 print(f"\n[{timestamp}] 💰 Balance Update:")
-                print(f"   Confirmed:   {current_confirmed / 1e8:.8f} CURE (was {last_balance['confirmed'] / 1e8:.8f})")
-                print(f"   Unconfirmed: {current_unconfirmed / 1e8:.8f} CURE (was {last_balance['unconfirmed'] / 1e8:.8f})")
-                print(f"   Total:       {info['total'] / 1e8:.8f} CURE")
+                print(f"   Confirmed:   {current_confirmed / 1e6:.6f} CURE (was {last_balance['confirmed'] / 1e6:.6f})")
+                print(f"   Unconfirmed: {current_unconfirmed / 1e6:.6f} CURE (was {last_balance['unconfirmed'] / 1e6:.6f})")
+                print(f"   Total:       {info['total'] / 1e6:.6f} CURE")
                 
                 last_balance = {'confirmed': current_confirmed, 'unconfirmed': current_unconfirmed}
             

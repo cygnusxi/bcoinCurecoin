@@ -6,11 +6,12 @@ const Network = bcoin.Network;
 // 1. Get the pre-configured Curecoin network
 const cure = Network.get('curecoin');
 
-// --- THE FIX: Force Protocol Version 60009 ---
-// This tells bcoin to omit the modern "Relay" flag from the handshake,
-// preventing the peer from banning us for "malformed packets".
-cure.src = 60009; 
-// ---------------------------------------------
+// --- 🔧 CHECKPOINTS ADDED HERE 🔧 ---
+// Hardcode the known block hashes to prevent getting stuck on wrong chains
+cure.checkpoints = [
+  [1, '000000002f4984003de245a1666d8a8271ddf4236cf190bb9a2595dc4e7d4696'],
+  [1170000, 'c29686c1166350c35b0d25e40d5ee614dd03056e2b9738e3f5803e79f01ed83a']
+];
 
 // 2. Build Custom Genesis Block (Override the default)
 const genesis = new bcoin.Block();
@@ -49,49 +50,208 @@ genesis.txs.push(tx);
 
 // Calculate and set the merkle root
 genesis.merkleRoot = genesis.createMerkleRoot();
+
 genesis.refresh();
 
 // 3. Override the network's genesis block with our custom one
-cure.genesis = genesis.toRaw();
+// IMPORTANT: Update the hash in the genesis object (needed for validation)
+cure.genesis.hash = genesis.hash();
+// genesisBlock must be a hex string for storage
 cure.genesisBlock = genesis.toRaw().toString('hex');
 
 console.log('--- GENESIS CHECK ---');
-console.log('Calculated:', genesis.hash().toString('hex'));
-console.log('Expected:  ', '00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc');
+const calculatedHash = genesis.hash().reverse().toString('hex');
+const expectedHash = '00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc';
+console.log('Calculated (display order):', calculatedHash);
+console.log('Expected:                  ', expectedHash);
+console.log('Match:', calculatedHash === expectedHash ? '✅ YES' : '❌ NO');
 console.log('---------------------');
 
-// 4. Start Node
-const node = new bcoin.SPVNode({
-  network: 'curecoin', 
+// 4. Start FULL Node (SPV requires BIP37 which Curecoin doesn't support)
+const path = require('path');
+const node = new bcoin.FullNode({
+  network: 'curecoin',
   db: 'leveldb',
-  prefix: './data',
+  prefix: path.resolve(__dirname, 'data'),
   memory: false,
   workers: true,
-  logLevel: 'debug' // Debug mode on to watch the handshake
+  workerSize: 8,       // Increase worker threads for parallel processing
+  logLevel: 'error',  // Only show critical errors
+  checkpoints: true,   // Enable checkpoints for proper sync
+  // Curecoin uses protocol version 60009 (does NOT support BIP37 relay field)
+  version: 60009,
+  // Match the official Curecoin client user agent (from packet capture)
+  agent: '/Curecoin:2.2.0.7/',
+  // CRITICAL: Announce as full node (services: 1) - Curecoin rejects SPV nodes!
+  services: 1,
+  // Curecoin does NOT support BIP37 (bloom filters) - disable it
+  bip37: false,
+  // Performance optimizations for faster sync
+  maxOutbound: 16,     // More outbound connections for faster block download
+  maxInbound: 32,      // Allow more inbound connections
+  cacheSize: 100,      // Increase cache size (MB) to reduce disk I/O
+  // Add working peers as backups
+  nodes: [
+    '138.197.211.36:9911',
+    '62.171.183.244:9911',
+    '160.32.81.244:9911',
+    '195.240.83.199',
+    '75.49.198.211',
+    '195.240.83.199'
+  ]
 });
+
+console.log('Node pool options version:', node.pool ? node.pool.options.version : 'pool not initialized yet');
 
 (async () => {
   try {
     const fs = require('fs');
-    if (!fs.existsSync('./data/curecoin/spvchain')) {
-        fs.mkdirSync('./data/curecoin/spvchain', { recursive: true });
+    const dataPath = path.resolve(__dirname, 'data', 'curecoin');
+    const blocksPath = path.resolve(dataPath, 'blocks');
+    if (!fs.existsSync(blocksPath)) {
+        fs.mkdirSync(blocksPath, { recursive: true });
     }
 
     await node.open();
     await node.connect();
+    await node.startSync();
     
-    node.on('peer connect', (peer) => {
-      console.log(`Connected to peer: ${peer.hostname()}`);
-    });
-
-    node.on('packet', (packet) => {
-      // Log when we receive a Verack (Handshake complete!)
-      if (packet.type === 'verack' || packet.cmd === 'verack') {
-        console.log('✅ HANDSHAKE COMPLETE! Received verack.');
+    console.log('✅ Node started! Beginning sync...\n');
+    
+    // Track state for clean output
+    let lastHeight = 0;
+    let lastPeerCount = 0;
+    let blocksProcessed = 0;
+    
+    // Block connected - show progress every 100 blocks
+    node.chain.on('connect', (entry, block) => {
+      blocksProcessed++;
+      lastHeight = entry.height;
+      
+      // TEMP DEBUG: Show blocks around 240-250
+      if (entry.height >= 235 && entry.height <= 250) {
+        const progress = node.chain.getProgress();
+        console.log(`📦 Block ${entry.height.toString().padStart(7)} | Progress: ${(progress * 100).toFixed(2)}% | Hash: ${entry.hash.toString('hex').slice(0, 16)}...`);
+      }
+      
+      // Show milestone blocks - every 50 blocks for faster feedback
+      if (entry.height % 50 === 0 || entry.height < 10 || entry.height === 257322) {
+        const progress = node.chain.getProgress();
+        console.log(`📦 Block ${entry.height.toString().padStart(7)} | Progress: ${(progress * 100).toFixed(2)}% | Hash: ${entry.hash.toString('hex').slice(0, 16)}...`);
+      }
+      
+      // Show incremental progress every 10 blocks (no newline - updates in place)
+      if (entry.height % 10 === 0 && entry.height % 50 !== 0) {
+        process.stdout.write(`\r   ⏳ Syncing... Block ${entry.height.toString().padStart(7)} (${(entry.height / 1170410 * 100).toFixed(2)}%)     `);
+      }
+      
+      // Special message at hardfork
+      if (entry.height === 257322) {
+        console.log('🔥 HARDFORK BLOCK REACHED! Transition from PoW to PoS');
       }
     });
+
+    // Only log major chain errors (not duplicates or warnings)
+    node.chain.on('error', (err) => {
+      // Skip duplicate errors (harmless - blocks already in DB)
+      if (err.message.includes('duplicate')) return;
+      
+      // TEMP DEBUG: Log ALL errors to see what's happening at 240-241
+      console.error(`\n❌ CHAIN ERROR: ${err.message}\n`);
+      
+      // Log critical validation errors
+      if (err.message.includes('bad-cb-amount') || 
+          err.message.includes('bad-txns') ||
+          err.message.includes('bad-blk')) {
+        console.error(`\n❌ CRITICAL ERROR: ${err.message}\n`);
+      }
+    });
+    
+    // Suppress bcoin's internal warning logs for duplicates
+    const originalWarn = node.logger.warning.bind(node.logger);
+    node.logger.warning = function(...args) {
+      const msg = args.join(' ');
+      // Skip duplicate and stack trace warnings
+      if (msg.includes('duplicate') || 
+          msg.includes('Verification failure: duplicate') ||
+          msg.includes('at Chain._add') ||
+          msg.includes('at Chain.add') ||
+          msg.includes('at async')) {
+        return;
+      }
+      originalWarn(...args);
+    };
+
+    // Only log significant peer events (not every connect/disconnect)
+    let peerLogTimer = null;
+    const schedulePeerLog = () => {
+      if (peerLogTimer) return;
+      peerLogTimer = setTimeout(() => {
+        const currentPeers = node.pool.peers.size();
+        if (currentPeers !== lastPeerCount) {
+          console.log(`🌐 Peers: ${currentPeers}`);
+          lastPeerCount = currentPeers;
+        }
+        peerLogTimer = null;
+      }, 5000); // Batch peer changes every 5 seconds
+    };
+    
+    node.on('peer connect', schedulePeerLog);
+    node.pool.on('peer close', schedulePeerLog);
+
+    // Comprehensive status every 15 seconds (more frequent updates)
+    setInterval(() => {
+      const height = node.chain.height;
+      const progress = node.chain.getProgress();
+      const peers = node.pool.peers.size();
+      const mempool = node.mempool.map.size;
+      
+      // Clear the progress line if present
+      process.stdout.write('\r' + ' '.repeat(80) + '\r');
+      
+      console.log(`\n━━━ SYNC STATUS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+      console.log(`  Height:   ${height.toString().padStart(7)} / ~1,170,410 (${(height / 1170410 * 100).toFixed(2)}%)`);
+      console.log(`  Peers:    ${peers}`);
+      console.log(`  Mempool:  ${mempool} transactions`);
+      if (blocksProcessed > 0) {
+        const rate = blocksProcessed / 15;
+        const blocksRemaining = 1170410 - height;
+        const minutesRemaining = Math.floor(blocksRemaining / (rate * 60));
+        const hoursRemaining = Math.floor(minutesRemaining / 60);
+        const minsRemaining = minutesRemaining % 60;
+        console.log(`  Rate:     ${rate.toFixed(1)} blocks/sec`);
+        if (rate > 0 && blocksRemaining > 0) {
+          console.log(`  ETA:      ~${hoursRemaining}h ${minsRemaining}m remaining`);
+        }
+        blocksProcessed = 0;
+      }
+      console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`);
+    }, 15000);
 
   } catch (e) {
     console.error('Startup error:', e.stack);
   }
+  
+  // Catch unhandled errors
+  process.on('unhandledRejection', (reason, promise) => {
+    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+    if (reason && reason.stack) {
+      console.error(reason.stack);
+    }
+  });
+  
+  process.on('uncaughtException', (error) => {
+    console.error('Uncaught Exception:', error);
+    if (error.stack) {
+      console.error(error.stack);
+    }
+  });
+  
+  // Add error handling to the node's socket layer
+  node.pool.on('error', (err) => {
+    console.error('Pool error:', err);
+    if (err.stack) {
+      console.error(err.stack);
+    }
+  });
 })();

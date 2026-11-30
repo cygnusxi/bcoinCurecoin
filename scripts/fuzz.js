@@ -82,7 +82,7 @@ function randomInput() {
 }
 
 function randomOutput() {
-  return Output.fromScript(randomScript(), rand(0, 1e8));
+  return Output.fromScript(randomScript(), rand(0, 1e6));
 }
 
 function randomTX() {

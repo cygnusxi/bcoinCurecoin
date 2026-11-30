@@ -53,7 +53,7 @@ function createGenesisCoinbase() {
   
   // Create coinbase output (50 coins)
   const output = new Output();
-  output.value = 50 * 100000000; // 50 coins in satoshis
+  output.value = 50 * 1000000; // 50 coins in satoshis
   
   // Standard P2PKH output script
   // Using a placeholder public key (should be replaced with actual key)

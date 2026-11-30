@@ -51,7 +51,7 @@ def list_wallets():
                 # Get balance
                 balance, _ = rpc('GET', f'/wallet/{wallet_id}/balance', silent=True)
                 if balance:
-                    confirmed = balance.get('confirmed', 0) / 1e8
+                    confirmed = balance.get('confirmed', 0) / 1e6
                     print(f"    Balance: {confirmed:.8f} CURE")
         else:
             print("  No wallets found")
@@ -75,9 +75,9 @@ def wallet_info(wallet_id='primary'):
     balance, status = rpc('GET', f'/wallet/{wallet_id}/balance', silent=True)
     if status == 200:
         print(f"\nBalance:")
-        print(f"  Confirmed:   {balance.get('confirmed', 0) / 1e8:.8f} CURE")
-        print(f"  Unconfirmed: {balance.get('unconfirmed', 0) / 1e8:.8f} CURE")
-        print(f"  Total:       {(balance.get('confirmed', 0) + balance.get('unconfirmed', 0)) / 1e8:.8f} CURE")
+        print(f"  Confirmed:   {balance.get('confirmed', 0) / 1e6:.6f} CURE")
+        print(f"  Unconfirmed: {balance.get('unconfirmed', 0) / 1e6:.6f} CURE")
+        print(f"  Total:       {(balance.get('confirmed', 0) + balance.get('unconfirmed', 0)) / 1e6:.6f} CURE")
     
     # Get account info
     account, status = rpc('GET', f'/wallet/{wallet_id}/account/default', silent=True)
@@ -127,34 +127,72 @@ def list_transactions(wallet_id='primary', limit=10):
 def send_coins(wallet_id='primary', to_address='', amount=0.0, passphrase=''):
     """Send coins (requires unlocked wallet)"""
     print(f"\n=== SEND COINS: {wallet_id} ===")
-    
+
     if not to_address or amount <= 0:
         print("❌ Invalid parameters. Usage: send <address> <amount>")
         return
-    
+
+    # Check balance first
+    balance, status = rpc('GET', f'/wallet/{wallet_id}/balance')
+    if status != 200:
+        print(f"❌ Cannot check balance: {balance}")
+        return
+
+    available = balance.get('confirmed', 0) + balance.get('unconfirmed', 0)
+    if available < (amount * 1e6):
+        print(f"❌ Insufficient balance!")
+        print(f"   Available: {available / 1e6:.6f} CURE")
+        print(f"   Requested: {amount} CURE")
+        return
+
     # Convert amount to satoshis
-    amount_satoshis = int(amount * 1e8)
-    
+    amount_satoshis = int(amount * 1e6)
+
     data = {
         'outputs': [{
             'address': to_address,
             'value': amount_satoshis
-        }]
+        }],
+        'rate': 5000  # Fee rate - increased for Curecoin
     }
-    
+
     if passphrase:
         data['passphrase'] = passphrase
-    
+
     print(f"  Sending {amount} CURE to {to_address}")
-    result, status = rpc('POST', f'/wallet/{wallet_id}/send', data)
-    
+    print(f"  Available balance: {available / 1e6:.6f} CURE")
+
+    # Try the simple send first
+    print("  Attempting simple send...")
+    send_result, status = rpc('POST', f'/wallet/{wallet_id}/send', data)
+
     if status == 200:
-        print(f"  ✅ Transaction sent!")
-        print(f"     TX Hash: {result.get('hash')}")
-        return result
+        print(f"  ✅ Transaction sent successfully!")
+        print(f"     TX Hash: {send_result.get('hash')}")
+        return send_result
     else:
-        print(f"  ❌ Error: {result}")
-        return None
+        print(f"  ⚠️  Simple send failed, trying step-by-step...")
+        print("  Creating transaction...")
+        tx_data, status = rpc('POST', f'/wallet/{wallet_id}/create', data)
+
+        if status != 200:
+            print(f"❌ Error creating transaction: {tx_data}")
+            return None
+
+        print("  Signing and broadcasting...")
+        sign_result, status = rpc('POST', f'/wallet/{wallet_id}/sign', {
+            'tx': tx_data.get('hex'),
+            'passphrase': passphrase if passphrase else None,
+            'broadcast': True  # Sign and broadcast in one step
+        })
+
+        if status == 200:
+            print(f"  ✅ Transaction sent successfully!")
+            print(f"     TX Hash: {sign_result.get('hash')}")
+            return sign_result
+        else:
+            print(f"  ❌ Error in step-by-step send: {sign_result}")
+            return None
 
 def create_wallet(wallet_id, passphrase=''):
     """Create a new wallet"""
@@ -229,8 +267,8 @@ def main():
         balance, status = rpc('GET', f'/wallet/{wallet_id}/balance')
         if status == 200:
             print(f"\n💰 Balance for '{wallet_id}':")
-            print(f"   Confirmed:   {balance.get('confirmed', 0) / 1e8:.8f} CURE")
-            print(f"   Unconfirmed: {balance.get('unconfirmed', 0) / 1e8:.8f} CURE")
+            print(f"   Confirmed:   {balance.get('confirmed', 0) / 1e6:.6f} CURE")
+            print(f"   Unconfirmed: {balance.get('unconfirmed', 0) / 1e6:.6f} CURE")
         else:
             print(f"❌ Error: {balance}")
     

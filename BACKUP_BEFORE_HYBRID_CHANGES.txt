@@ -1,0 +1,26 @@
+BACKUP: Curecoin bcoin implementation before hybrid changes
+=============================================================
+
+This file documents the state before implementing hybrid approach.
+All current files are backed up in their current working state.
+
+TO REVERT HYBRID CHANGES:
+1. Run: git checkout <commit-before-hybrid>
+2. Or manually restore files from backup
+
+HYBRID APPROACH PLAN:
+- Keep existing bcoin structure for networking/consensus
+- Replace wallet implementation with simplified version
+- Add Curecoin-specific transaction handling
+- Maintain compatibility with existing tools
+
+FILES MODIFIED IN HYBRID APPROACH:
+- lib/wallet/ → Simplified wallet implementation
+- lib/primitives/tx.js → Enhanced Curecoin TX handling
+- lib/blockchain/chain.js → Streamlined validation
+- curecoin-node.js → Optimized configuration
+
+REVERT COMMAND: git reset --hard <current-commit-hash>
+
+Date: 2026-01-16
+Status: All core functionality working (send/receive/sync)

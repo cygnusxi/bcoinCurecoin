@@ -15,10 +15,11 @@ genesis.bits = 0x1e0fffff;
 genesis.nonce = 25338;
 genesis.prevBlock = Buffer.alloc(32, 0);
 
+// Create genesis transaction in original format (no time field)
+// Create genesis transaction in standard format
 const tx = new bcoin.TX();
-// REQUIRED: This relies on your Cursor AI patch to lib/primitives/tx.js!
+// Genesis transaction uses standard time field
 tx.time = 1398151422; 
-tx.comment = 'text:curecoin genesis block'; 
 
 const input = new bcoin.Input();
 input.prevout.hash = Buffer.alloc(32, 0);

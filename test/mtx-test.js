@@ -18,7 +18,7 @@ describe('MTX', function () {
       }
     });
     const output = new Output({
-      value: 1e8,
+      value: 1e6,
       address: new Address()
     });
     const mtx1 = new MTX({
@@ -31,7 +31,7 @@ describe('MTX', function () {
 
   it('should en/decode mtx with 0 in, 1 out', () => {
     const output = new Output({
-      value: 1e8,
+      value: 1e6,
       address: new Address()
     });
     const mtx1 = new MTX({

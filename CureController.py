@@ -96,9 +96,9 @@ balance, status = rpc('GET', f'/wallet/{wallet_id}/balance')
 if status == 200:
     confirmed = balance.get('confirmed', 0)
     unconfirmed = balance.get('unconfirmed', 0)
-    print(f"Confirmed:   {confirmed / 1e8:.8f} CURE")
-    print(f"Unconfirmed: {unconfirmed / 1e8:.8f} CURE")
-    print(f"Total:       {(confirmed + unconfirmed) / 1e8:.8f} CURE")
+    print(f"Confirmed:   {confirmed / 1e6:.6f} CURE")
+    print(f"Unconfirmed: {unconfirmed / 1e6:.6f} CURE")
+    print(f"Total:       {confirmed / 1e6:.6f} CURE")
 else:
     print(f"❌ Error getting balance: {balance}")
 
