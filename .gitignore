@@ -22,6 +22,11 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+logs/curecoin-events.jsonl
+logs/curecoin-tx.jsonl
+logs/last-send.json
+logs/tx-*.hex
+logs/
 
 # Runtime data
 pids
@@ -35,3 +40,4 @@ dist/
 # Curecoin Database files (Don't commit your blockchain!)
 data/
 CurecoinSource-master/
+/data-cure3

@@ -5,10 +5,12 @@ Comprehensive tool for managing Curecoin wallets via bcoin HTTP API
 import requests
 import json
 import sys
+from pathlib import Path
 
 # Configuration
 WALLET_URL = 'http://127.0.0.1:9913'
 API_KEY = 'x'
+LOGS_DIR = Path(__file__).resolve().parent / 'logs'
 
 def rpc(method, endpoint, data=None, silent=False):
     """Make HTTP request to wallet API"""
@@ -34,6 +36,46 @@ def rpc(method, endpoint, data=None, silent=False):
         return {"error": "Cannot connect to wallet server"}, 0
     except Exception as e:
         return {"error": str(e)}, 0
+
+def save_tx_payload(result, source='send'):
+    """Print and persist raw tx hex from wallet API JSON (Details or getJSON)."""
+    if not result or not isinstance(result, dict):
+        return
+
+    tx_hash = result.get('hash')
+    tx_hex = result.get('tx') or result.get('hex')
+
+    print(f"\n  --- TX payload ({source}) ---")
+    print(f"  Hash (display): {tx_hash}")
+    if result.get('fee') is not None:
+        print(f"  Fee: {result.get('fee') / 1e6:.6f} CURE")
+    if result.get('size'):
+        print(f"  Size: {result.get('size')} bytes")
+
+    time_field = result.get('time')
+    if time_field:
+        print(f"  nTime field:  {time_field}")
+
+    version = result.get('version')
+    if version is not None:
+        print(f"  Version:      {version}")
+
+    if tx_hex:
+        print(f"  Raw hex ({len(tx_hex) // 2} bytes):")
+        print(f"  {tx_hex}")
+        LOGS_DIR.mkdir(parents=True, exist_ok=True)
+        if tx_hash:
+            hex_path = LOGS_DIR / f'tx-{tx_hash}.hex'
+            hex_path.write_text(tx_hex, encoding='utf-8')
+            print(f"  Saved: {hex_path}")
+        last_path = LOGS_DIR / 'last-send.json'
+        last_path.write_text(json.dumps(result, indent=2), encoding='utf-8')
+        print(f"  Saved: {last_path}")
+        print(f"  Compare: node scripts/parse-tx-hex.js {tx_hex[:40]}...")
+    else:
+        print("  ⚠️  No raw hex in response (try GET /wallet/primary/tx/<hash>)")
+        if tx_hash:
+            print(f"     curl -u x:x {WALLET_URL}/wallet/primary/tx/{tx_hash}")
 
 def list_wallets():
     """List all wallets"""
@@ -169,6 +211,7 @@ def send_coins(wallet_id='primary', to_address='', amount=0.0, passphrase=''):
     if status == 200:
         print(f"  ✅ Transaction sent successfully!")
         print(f"     TX Hash: {send_result.get('hash')}")
+        save_tx_payload(send_result, 'POST /send')
         return send_result
     else:
         print(f"  ⚠️  Simple send failed, trying step-by-step...")
@@ -189,6 +232,7 @@ def send_coins(wallet_id='primary', to_address='', amount=0.0, passphrase=''):
         if status == 200:
             print(f"  ✅ Transaction sent successfully!")
             print(f"     TX Hash: {sign_result.get('hash')}")
+            save_tx_payload(sign_result, 'POST /sign')
             return sign_result
         else:
             print(f"  ❌ Error in step-by-step send: {sign_result}")
