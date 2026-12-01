@@ -2,18 +2,41 @@
 
 /**
  * Curecoin Send Tool
- * Simple and reliable way to send Curecoins using Node.js
+ * Signs via wallet API, requires node mempool acceptance.
  */
 
 const http = require('http');
-const https = require('https');
+const fs = require('fs');
+const path = require('path');
 
-const WALLET_URL = 'http://127.0.0.1:9913';  // Wallet HTTP API
-const RPC_URL = 'http://127.0.0.1:9912';     // Node RPC API
+const WALLET_URL = 'http://127.0.0.1:9913';
+const RPC_URL = 'http://127.0.0.1:9912';
 const WALLET_ID = 'primary';
+const COIN = 1_000_000;
+const DEBUG_LOG = path.join(__dirname, '.cursor', 'debug-05c704.log');
+
+function agentLog(payload) {
+  const line = JSON.stringify({
+    sessionId: '05c704',
+    runId: 'send-tool',
+    timestamp: Date.now(),
+    ...payload
+  });
+  try {
+    fs.mkdirSync(path.dirname(DEBUG_LOG), { recursive: true });
+    fs.appendFileSync(DEBUG_LOG, line + '\n');
+  } catch (e) {
+    // ignore
+  }
+  fetch('http://127.0.0.1:7344/ingest/413c6b7f-6169-44d5-b5b7-7e630541117f', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '05c704' },
+    body: line
+  }).catch(() => {});
+}
 
 function rpc(method, endpoint, data = null, useRpcPort = false) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const baseUrl = useRpcPort ? RPC_URL : WALLET_URL;
     const url = new URL(endpoint, baseUrl);
     const options = {
@@ -33,9 +56,9 @@ function rpc(method, endpoint, data = null, useRpcPort = false) {
       res.on('end', () => {
         try {
           const json = JSON.parse(body);
-          resolve({ data: json, status: res.statusCode });
+          resolve({ data: json, status: res.statusCode, raw: body });
         } catch (e) {
-          resolve({ data: { error: body }, status: res.statusCode });
+          resolve({ data: { error: body }, status: res.statusCode, raw: body });
         }
       });
     });
@@ -44,9 +67,8 @@ function rpc(method, endpoint, data = null, useRpcPort = false) {
       resolve({ data: { error: err.message }, status: 0 });
     });
 
-    if (data) {
+    if (data)
       req.write(JSON.stringify(data));
-    }
     req.end();
   });
 }
@@ -56,77 +78,160 @@ async function checkBalance() {
   if (result.status === 200) {
     const confirmed = result.data.confirmed || 0;
     const unconfirmed = result.data.unconfirmed || 0;
-    const total = confirmed + unconfirmed;
-    return { total, confirmed, unconfirmed };
+    return { total: confirmed + unconfirmed, confirmed, unconfirmed };
   }
   return { total: 0, confirmed: 0, unconfirmed: 0 };
 }
 
-async function sendCoins(toAddress, amountCure) {
+async function getMempoolState() {
+  const info = await rpc('GET', '/', null, true);
+  const list = await rpc('GET', '/mempool', null, true);
+  return {
+    ok: info.status === 200,
+    txCount: info.status === 200 ? (info.data.mempool?.tx ?? 0) : -1,
+    hashes: list.status === 200 && Array.isArray(list.data) ? list.data : []
+  };
+}
+
+async function getUnconfirmedCount() {
+  const res = await rpc('GET', `/wallet/${WALLET_ID}/tx/unconfirmed`);
+  return res.status === 200 && Array.isArray(res.data) ? res.data.length : 0;
+}
+
+async function sendCoins(toAddress, amountCure, opts) {
   console.log('=== CURECOIN SEND TOOL ===');
   console.log(`Sending ${amountCure} CURE to ${toAddress}`);
   console.log();
 
-  // Check connection
-  const info = await rpc('GET', '/');
-  if (info.status !== 200) {
-    console.log('❌ Cannot connect to wallet server. Is the node running?');
+  const walletInfo = await rpc('GET', '/');
+  if (walletInfo.status !== 200) {
+    console.log('❌ Cannot connect to wallet (port 9913). Is cure3 running?');
     return false;
   }
 
-  // Check balance
+  const nodeInfo = await rpc('GET', '/', null, true);
+  if (nodeInfo.status !== 200) {
+    console.log('❌ Cannot connect to node RPC (port 9912).');
+    return false;
+  }
+
   const balance = await checkBalance();
+  const pending = await getUnconfirmedCount();
+  const mp = await getMempoolState();
+
   console.log('Current Balance:');
-  console.log(`  Confirmed:   ${(balance.confirmed / 1000000).toFixed(6)} CURE`);
-  console.log(`  Unconfirmed: ${(balance.unconfirmed / 1000000).toFixed(6)} CURE`);
-  console.log(`  Total:       ${(balance.total / 1000000).toFixed(6)} CURE`);
+  console.log(`  Confirmed:   ${(balance.confirmed / COIN).toFixed(6)} CURE`);
+  console.log(`  Unconfirmed: ${(balance.unconfirmed / COIN).toFixed(6)} CURE`);
+  console.log(`  Total:       ${(balance.total / COIN).toFixed(6)} CURE`);
+  console.log(`  Pending wallet txs: ${pending}  |  Node mempool: ${mp.txCount}`);
+  if (mp.hashes.length > 0)
+    console.log(`  Mempool: ${mp.hashes.map((h) => h.slice(0, 12) + '…').join(', ')}`);
   console.log();
 
-  if (balance.total < (amountCure * 1000000)) {
+  if (!opts.allowChain && (pending > 0 || mp.txCount > 0)) {
+    console.log('❌ You already have unconfirmed / mempool transactions.');
+    console.log('   Another send builds a chain that is harder to get mined and');
+    console.log('   will not show on Chainz until a block includes the root tx.');
+    if (pending === 0 && mp.txCount > 0) {
+      console.log('   Wallet is clear but mempool is stale. Run:');
+      console.log('   node scripts/reset-pending-chain.js --mempool-only');
+    } else {
+      console.log('   Run: node scripts/reset-pending-chain.js');
+    }
+    console.log('   (Restart cure3 once if POST /mempool/reset returns 404.)');
+    console.log('   Or use --allow-chain to override.');
+    agentLog({
+      hypothesisId: 'H5',
+      location: 'send-curecoin.js',
+      message: 'blocked chained send',
+      data: { pending, mempool: mp.txCount }
+    });
+    return false;
+  }
+
+  const amountSatoshis = Math.floor(amountCure * COIN);
+  if (balance.confirmed < amountSatoshis && !opts.allowChain) {
+    console.log('❌ Not enough confirmed balance for a clean send (use confirmed only).');
+    return false;
+  }
+  if (balance.total < amountSatoshis) {
     console.log('❌ Insufficient balance!');
     return false;
   }
 
-  // Convert to satoshis (Curecoin uses 6 decimal places)
-  const amountSatoshis = Math.floor(amountCure * 1000000);
-
-  console.log('Sending transaction using wallet API (most reliable method)...');
-
   const sendData = {
-    outputs: [{
-      address: toAddress,
-      value: amountSatoshis
-    }],
-    rate: 10000  // Fee rate - very high to ensure acceptance
+    outputs: [{ address: toAddress, value: amountSatoshis }],
+    rate: opts.rate
   };
 
-  console.log(`Using fee rate: ${sendData.rate} sat/byte`);
+  console.log('POST /wallet/primary/send ...');
+  console.log(`  Fee rate: ${sendData.rate} sat/byte`);
   const sendResult = await rpc('POST', `/wallet/${WALLET_ID}/send`, sendData);
-  if (sendResult.status === 200) {
-    const txHash = sendResult.data.hash;
-    console.log('✅ Transaction sent successfully!');
-    console.log(`   TX Hash: ${txHash}`);
-    console.log(`   Explorer: https://chainz.cryptoid.info/cure/tx.dws?${txHash}.htm`);
-    return true;
-  } else {
-    console.log(`❌ Failed to send transaction:`, sendResult.data);
+
+  if (sendResult.status !== 200) {
+    console.log('❌ Wallet send failed:', sendResult.data);
+    agentLog({
+      hypothesisId: 'H4',
+      location: 'send-curecoin.js',
+      message: 'wallet send http fail',
+      data: { status: sendResult.status, body: sendResult.data }
+    });
     return false;
   }
+
+  const txHash = sendResult.data.hash;
+  const mpAfter = await getMempoolState();
+  const inMempool = mpAfter.hashes.includes(txHash);
+
+  agentLog({
+    hypothesisId: 'H4',
+    location: 'send-curecoin.js',
+    message: 'send complete',
+    data: { txHash, inMempool, mempoolCount: mpAfter.txCount }
+  });
+
+  if (!inMempool) {
+    console.log('❌ Tx signed in wallet but NOT in node mempool:', txHash);
+    console.log('   Check .cursor/debug-05c704.log for sendTX errors.');
+    return false;
+  }
+
+  console.log('✅ Accepted into node mempool');
+  console.log(`   TX Hash: ${txHash}`);
+  console.log(`   Mempool size: ${mpAfter.txCount}`);
+  if (mpAfter.txCount > 1) {
+    console.log('   Root (watch on Chainz):', mpAfter.hashes[0]);
+    console.log('   Tip (latest send):   ', mpAfter.hashes[mpAfter.hashes.length - 1]);
+  }
+  console.log(`   Explorer: https://chainz.cryptoid.info/cure/tx.dws?${txHash}.htm`);
+  console.log('   (Explorer updates only after a block confirms the tx.)');
+  return true;
+}
+
+function parseArgs(argv) {
+  const opts = { allowChain: false, rate: 5000 };
+  const positional = [];
+  for (const a of argv) {
+    if (a === '--allow-chain')
+      opts.allowChain = true;
+    else if (a.startsWith('--rate='))
+      opts.rate = parseInt(a.split('=')[1], 10);
+    else
+      positional.push(a);
+  }
+  return { opts, positional };
 }
 
 async function main() {
-  const args = process.argv.slice(2);
+  const { opts, positional } = parseArgs(process.argv.slice(2));
 
-  if (args.length !== 2) {
-    console.log('Usage: node send-curecoin.js <address> <amount>');
-    console.log('Example: node send-curecoin.js BLPEZjoL9kFeEDeLcdNVNHY5szi2N2q8gN 0.002');
+  if (positional.length !== 2) {
+    console.log('Usage: node send-curecoin.js [--allow-chain] [--rate=5000] <address> <amount>');
+    console.log('Reset pending: node scripts/reset-pending-chain.js');
     process.exit(1);
   }
 
-  const toAddress = args[0];
-  const amountStr = args[1];
-
-  // Validate address format
+  const [toAddress, amountStr] = positional;
   if (!toAddress.startsWith('B')) {
     console.log("❌ Address must start with 'B' for Curecoin");
     process.exit(1);
@@ -138,20 +243,9 @@ async function main() {
     process.exit(1);
   }
 
-  try {
-    const success = await sendCoins(toAddress, amount);
-    if (success) {
-      console.log('\n✅ Send completed successfully!');
-    } else {
-      console.log('\n❌ Send failed. Check the error messages above.');
-      process.exit(1);
-    }
-  } catch (error) {
-    console.log(`❌ Error: ${error.message}`);
-    process.exit(1);
-  }
+  const success = await sendCoins(toAddress, amount, opts);
+  process.exit(success ? 0 : 1);
 }
 
-if (require.main === module) {
-  main().catch(console.error);
-}
+if (require.main === module)
+  main().catch((e) => { console.error(e); process.exit(1); });
