@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Curecoin Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --border: #2d3a4d;
+      --text: #e7ecf3;
+      --muted: #8b9bb4;
+      --green: #3dd68c;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --accent: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 1.25rem;
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 0.25rem; font-weight: 600; }
+    .sub { color: var(--muted); font-size: 0.875rem; margin-bottom: 1.25rem; }
+    .grid {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      max-width: 1100px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+    }
+    .card h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 0.75rem;
+    }
+    .big { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .row { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; margin: 0.35rem 0; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .dot.ok { background: var(--green); }
+    .dot.bad { background: var(--red); }
+    .addr {
+      font-family: ui-monospace, monospace;
+      font-size: 0.78rem;
+      word-break: break-all;
+      background: #0d1117;
+      padding: 0.5rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 0.6rem 0 0.25rem; }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: 0.5rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0d1117;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .check { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.75rem; font-size: 0.85rem; color: var(--muted); }
+    button {
+      margin-top: 1rem;
+      width: 100%;
+      padding: 0.65rem;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #0f1419;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .banner {
+      max-width: 1100px;
+      margin-bottom: 1rem;
+      padding: 0.65rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: none;
+    }
+    .banner.show { display: block; }
+    .banner.error { background: #3f1d1d; border: 1px solid var(--red); color: #fecaca; }
+    .banner.success { background: #14352a; border: 1px solid var(--green); color: #bbf7d0; }
+    .banner.info { background: #1e293b; border: 1px solid var(--border); color: var(--muted); }
+    ul.tx { list-style: none; padding: 0; margin: 0; max-height: 220px; overflow-y: auto; }
+    ul.tx li {
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      padding: 0.35rem 0;
+      border-bottom: 1px solid var(--border);
+      word-break: break-all;
+    }
+    ul.tx a { color: var(--accent); text-decoration: none; }
+    .blockers { font-size: 0.82rem; color: var(--amber); margin-top: 0.5rem; }
+    .blockers:empty { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Curecoin dashboard</h1>
+  <p class="sub">Local UI for <code>cure3.js</code> wallet · polls every 3s</p>
+
+  <div id="banner" class="banner"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Connection</h2>
+      <div class="row"><span><span id="wdot" class="dot bad"></span>Wallet (9913)</span><span id="walletStatus">—</span></div>
+      <div class="row"><span><span id="ndot" class="dot bad"></span>Node (9912)</span><span id="nodeStatus">—</span></div>
+      <div class="row"><span>Chain height</span><span id="chainHeight">—</span></div>
+      <div class="row"><span>Mempool txs</span><span id="mempoolCount">—</span></div>
+      <div class="row"><span>Pending wallet txs</span><span id="pendingCount">—</span></div>
+    </section>
+
+    <section class="card">
+      <h2>Balance</h2>
+      <div class="big"><span id="totalBal">—</span> CURE</div>
+      <div class="row"><span>Confirmed</span><span id="confBal">—</span></div>
+      <div class="row"><span>Unconfirmed</span><span id="unconfBal">—</span></div>
+      <h2 style="margin-top: 1rem;">Receive</h2>
+      <div class="addr" id="receiveAddr">—</div>
+    </section>
+
+    <section class="card">
+      <h2>Send</h2>
+      <div id="blockers" class="blockers"></div>
+      <label for="toAddr">To address (B…)</label>
+      <input type="text" id="toAddr" placeholder="BCqubwBFEkMbeVJB4dejZUrqxFjrNYYpj9" autocomplete="off">
+      <label for="amount">Amount (CURE)</label>
+      <input type="number" id="amount" step="0.000001" min="0" placeholder="0.001">
+      <label for="rate">Fee rate (sat/byte)</label>
+      <input type="number" id="rate" value="5000" min="1" step="1">
+      <label class="check">
+        <input type="checkbox" id="allowChain">
+        Allow chained send (override mempool guard)
+      </label>
+      <button type="button" id="sendBtn">Send</button>
+    </section>
+
+    <section class="card" style="grid-column: 1 / -1;">
+      <h2>Recent transactions</h2>
+      <ul class="tx" id="txList"><li>Loading…</li></ul>
+    </section>
+  </div>
+
+  <script>
+    const banner = document.getElementById('banner');
+    const sendBtn = document.getElementById('sendBtn');
+
+    function showBanner(text, kind) {
+      banner.textContent = text;
+      banner.className = 'banner show ' + (kind || 'info');
+    }
+
+    function explorerUrl(hash) {
+      return 'https://chainz.cryptoid.info/cure/tx.dws?' + hash + '.htm';
+    }
+
+    function fmt(n) {
+      return typeof n === 'number' ? n.toFixed(6) : '—';
+    }
+
+    function setDot(el, ok) {
+      el.className = 'dot ' + (ok ? 'ok' : 'bad');
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch('/api/status');
+        const s = await res.json();
+
+        setDot(document.getElementById('wdot'), s.wallet_online);
+        setDot(document.getElementById('ndot'), s.node_online);
+        document.getElementById('walletStatus').textContent = s.wallet_online ? 'Online' : 'Offline';
+        document.getElementById('nodeStatus').textContent = s.node_online ? 'Online' : 'Offline';
+        document.getElementById('chainHeight').textContent = s.chain_height ?? '—';
+        document.getElementById('mempoolCount').textContent = s.mempool?.tx_count ?? '—';
+        document.getElementById('pendingCount').textContent = s.pending_wallet_txs ?? 0;
+
+        const b = s.balance || {};
+        document.getElementById('totalBal').textContent = fmt(b.total_cure);
+        document.getElementById('confBal').textContent = fmt(b.confirmed_cure) + ' CURE';
+        document.getElementById('unconfBal').textContent = fmt(b.unconfirmed_cure) + ' CURE';
+        document.getElementById('receiveAddr').textContent = s.receive_address || '—';
+
+        const blockers = document.getElementById('blockers');
+        if (s.send_blockers && s.send_blockers.length) {
+          blockers.textContent = 'Clean send blocked: ' + s.send_blockers.join(' · ');
+        } else {
+          blockers.textContent = s.can_send_clean ? 'Ready for a clean send.' : '';
+          blockers.style.color = s.can_send_clean ? 'var(--green)' : 'var(--muted)';
+        }
+
+        const list = document.getElementById('txList');
+        const hist = s.history || [];
+        if (!hist.length) {
+          list.innerHTML = '<li>No recent transactions</li>';
+        } else {
+          list.innerHTML = hist.map(tx => {
+            const h = tx.hash || tx.txid || '?';
+            const conf = tx.confirmations != null ? tx.confirmations + ' conf' : 'pending';
+            return '<li><a href="' + explorerUrl(h) + '" target="_blank" rel="noopener">' + h + '</a> · ' + conf + '</li>';
+          }).join('');
+        }
+      } catch (e) {
+        showBanner('Could not refresh status: ' + e.message, 'error');
+      }
+    }
+
+    sendBtn.addEventListener('click', async () => {
+      sendBtn.disabled = true;
+      const body = {
+        address: document.getElementById('toAddr').value.trim(),
+        amount: document.getElementById('amount').value,
+        rate: parseInt(document.getElementById('rate').value, 10) || 5000,
+        allow_chain: document.getElementById('allowChain').checked
+      };
+      try {
+        const res = await fetch('/api/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (data.ok) {
+          const link = data.explorer || explorerUrl(data.tx_hash);
+          showBanner('Sent — mempool OK · ' + data.tx_hash + ' — see Chainz', 'success');
+          window.open(link, '_blank');
+          await refresh();
+        } else {
+          let msg = data.error || 'Send failed';
+          if (data.hint) msg += ' (' + data.hint + ')';
+          if (data.details) msg += ' ' + JSON.stringify(data.details);
+          showBanner(msg, 'error');
+        }
+      } catch (e) {
+        showBanner('Request failed: ' + e.message, 'error');
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    refresh();
+    setInterval(refresh, 3000);
+  </script>
+</body>
+</html>

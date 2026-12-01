@@ -46,3 +46,4 @@ CurecoinSource-master/
 
 # Local IDE / session logs
 .cursor/*.log
+/data-cure4.
