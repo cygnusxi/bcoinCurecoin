@@ -10,6 +10,18 @@ npm install
 node cure3.js
 ```
 
+On startup (interactive terminal), `cure3.js` prompts for a **data folder** (`data`, `data-cure3`, …). Without a TTY it defaults to `data`.
+
+```powershell
+node cure3.js --data-dir data-cure3
+node cure3.js --pick-data
+node cure3.js --help
+$env:CURE_DATA_PREFIX='data-cure3'; node cure3.js
+$env:CURE_DATA_NO_PICK='1'; node cure3.js
+```
+
+The dashboard shows **Data folder**, **Data path**, and **Data source** (cli / env / interactive / default).
+
 By default, `cure3.js` redraws a **fixed status table** every 2 seconds (`console.clear`). For scrolling logs (e.g. piping to a file), use:
 
 ```powershell
@@ -21,7 +33,10 @@ $env:CURE_PLAIN_LOG='1'; node cure3.js
 | Variable | Purpose |
 |----------|---------|
 | `CURE_GENESIS_ONLY=1` | Validate genesis and exit (no P2P) |
-| `CURE_DATA_PREFIX` | Data directory (default `data`). Example: `data-cure3` for a separate chain DB |
+| `CURE_DATA_PREFIX` | Data directory (skips interactive menu). Example: `data-cure3` |
+| `CURE_DATA_NO_PICK` | Set `1` to use `data` without interactive menu when `CURE_DATA_PREFIX` is unset |
+| CLI `--data-dir` / `-d` | Same as env, e.g. `node cure3.js -d data-cure3` |
+| CLI `--pick-data` | Force interactive menu (ignores `CURE_DATA_PREFIX`) |
 | `CURE_LOG_JSON=1` | Write machine-readable events to stderr (`CURE_JSON=...`) and `logs/curecoin-events.jsonl` |
 | `CURE_LOG_FILE` | Override JSONL path (default `logs/curecoin-events.jsonl`) |
 | `CURE_LOG_TX=1` | Log every wallet send + node relay raw hex to `logs/curecoin-tx.jsonl` and `CURE_TX_JSON=` on stderr |

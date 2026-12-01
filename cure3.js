@@ -8,6 +8,7 @@ const { applyGenesisToNetwork } = require('./lib/curecoin/genesis');
 const { applyExtraCheckpoints } = require('./lib/curecoin/checkpoints');
 const { createTelemetry } = require('./lib/curecoin/telemetry');
 const { createConsoleDashboard, CHAIN_TIP } = require('./lib/curecoin/console-dashboard');
+const { resolveDataPrefix, shortenPath } = require('./lib/curecoin/data-prefix');
 
 const telemetry = createTelemetry({ script: 'cure3' });
 const plainLog = process.env.CURE_PLAIN_LOG === '1';
@@ -19,11 +20,27 @@ const { ok: genesisOk } = applyGenesisToNetwork(cure, { telemetry });
 if (process.env.CURE_GENESIS_ONLY === '1')
   process.exit(genesisOk ? 0 : 1);
 
-const dataPrefix = path.resolve(
-  __dirname,
-  process.env.CURE_DATA_PREFIX || 'data'
-);
+let dataPrefix;
+let dataName;
+let dataSource;
 
+(async () => {
+  const resolved = await resolveDataPrefix({ repoRoot: __dirname });
+  dataPrefix = resolved.dataPrefix;
+  dataName = resolved.dataName;
+  dataSource = resolved.source;
+
+  if (plainLog) {
+    console.log(`Data directory: ${dataPrefix} (${dataSource})`);
+  }
+
+  await startNode();
+})().catch((e) => {
+  console.error('Bootstrap failed:', e.message);
+  process.exit(1);
+});
+
+async function startNode() {
 const node = new bcoin.FullNode({
   network: 'curecoin',
   db: 'leveldb',
@@ -76,7 +93,6 @@ function logPoolError(err) {
   });
 }
 
-(async () => {
   const dashState = {
     height: 0,
     progress: 0,
@@ -87,7 +103,10 @@ function logPoolError(err) {
     poolSyncing: false,
     poolCheckpoints: false,
     walletUrl: null,
-    dataShort: path.basename(dataPrefix),
+    dataShort: dataName,
+    dataPath: dataPrefix,
+    dataPathShort: shortenPath(dataPrefix),
+    dataSource: dataSource,
     banner: null,
     lastError: null,
     etaText: '—'
@@ -315,4 +334,4 @@ function logPoolError(err) {
     }
     telemetry.emit({ event: 'uncaught_exception', message: error.message });
   });
-})();
+}
