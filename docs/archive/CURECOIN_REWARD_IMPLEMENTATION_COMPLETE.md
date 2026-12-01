@@ -1,3 +1,5 @@
+> Archived — see [CURECOIN_RUN.md](../../CURECOIN_RUN.md) for current operations.
+
 # ✅ Curecoin Reward Schedule - IMPLEMENTATION COMPLETE
 
 **Date:** 2026-01-13  

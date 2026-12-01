@@ -1,3 +1,5 @@
+> Archived — see [CURECOIN_RUN.md](../../CURECOIN_RUN.md) for current operations.
+
 # Curecoin Admin Node - Current Status
 
 **Date:** January 13, 2026  

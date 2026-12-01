@@ -1,3 +1,5 @@
+> Archived — see [CURECOIN_RUN.md](../../CURECOIN_RUN.md) for current operations.
+
 # 🔍 Where to Find Curecoin Reward Function
 
 ## Quick Guide to Finding the C++ Reward Code

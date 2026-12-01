@@ -10,7 +10,8 @@ const hexPath = process.argv[2] || path.join(
   __dirname,
   '../logs/tx-0fb56c86c13c6cb564493d915441e8833417bbb9c6f3664909e00fef85164f04.hex'
 );
-const dataPrefix = path.resolve(__dirname, '../data-cure3');
+const dataDir = process.env.CURE_DATA_PREFIX || 'data-cure4';
+const dataPrefix = path.resolve(__dirname, '..', dataDir);
 
 async function main() {
   const hex = fs.readFileSync(hexPath, 'utf8').trim();

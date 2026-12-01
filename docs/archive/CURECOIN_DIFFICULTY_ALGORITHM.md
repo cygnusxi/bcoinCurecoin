@@ -1,3 +1,5 @@
+> Archived — see [CURECOIN_RUN.md](../../CURECOIN_RUN.md) for current operations.
+
 # Curecoin Difficulty Retargeting Algorithm
 
 **Status:** Not implemented (documented for future enhancement)  

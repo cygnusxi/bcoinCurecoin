@@ -26,19 +26,17 @@ Curecoin uses a slightly different transaction structure than Bitcoin, including
 
 #### Serialization Updates
 
-The nTime field is serialized **after** the locktime field, and the comment field is serialized **after** the nTime field, following the Peercoin protocol:
+Legacy Curecoin wire order (matches Core `CTransaction`): `nVersion`, `nTime`, `vin`, `vout`, `nLockTime`, `strTxComment`.
 
-- **writeNormal()**: Added `bw.writeU32(this.time);` after locktime, then `bw.writeVarString(this.comment, 'ascii');` if comment exists
-- **writeWitness()**: Added `bw.writeU32(this.time);` after locktime, then `bw.writeVarString(this.comment, 'ascii');` if comment exists
-- **fromLegacyReader()**: Added `this.time = br.readU32();` after locktime, then reads comment if bytes remain
-- **fromWitnessReader()**: Added `this.time = br.readU32();` after locktime, then reads comment if bytes remain
+- **writeNormal()** / **writeWitness()**: `nTime` after version; `strTxComment` as `writeVarString` **after** locktime.
+- **fromLegacyReader()**: reads fields in the same order; legacy on-chain txs may end immediately after locktime (no comment byte) — mempool relay reserializes with an empty comment when needed.
+
+**Comment wire and sighash (mainnet requirement)**  
+Curecoin Core **always** serializes `strTxComment` on the network (`serialize.h`: empty string → `WriteCompactSize(0)` = one byte `0x00`). `SignatureHash` includes the full transaction template with the comment field the same way. Local signing, mempool acceptance, and P2P relay must use that format; omitting the empty comment produced valid local verification but **rejected or ignored txs on the public network**. Implementation: always `writeVarString(this.comment || '', 'ascii')` in `writeNormal`, `getNormalSizes`, and legacy sighash (`signatureHashV0` / `hashSize`).
 
 #### Size Calculations
 
-Updated size calculation methods to account for the additional fields:
-
-- **getNormalSizes()**: Added `base += 4;` for the nTime field, plus `encoding.sizeVarString(this.comment, 'ascii')` if comment exists
-- **getWitnessSizes()**: Added `base += 4;` for the nTime field, plus `encoding.sizeVarString(this.comment, 'ascii')` if comment exists
+- **getNormalSizes()** / **getWitnessSizes()**: +4 for `nTime` after version; +`sizeVarString(comment || '')` after locktime (including empty comment).
 
 #### JSON Serialization
 

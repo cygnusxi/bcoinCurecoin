@@ -13,26 +13,22 @@ const WALLET_URL = 'http://127.0.0.1:9913';
 const RPC_URL = 'http://127.0.0.1:9912';
 const WALLET_ID = 'primary';
 const COIN = 1_000_000;
-const DEBUG_LOG = path.join(__dirname, '.cursor', 'debug-05c704.log');
+const SEND_DEBUG_LOG = path.join(__dirname, 'logs', 'send-debug.jsonl');
 
-function agentLog(payload) {
+function debugSend(event, data) {
+  if (process.env.CURE_DEBUG_SEND !== '1')
+    return;
   const line = JSON.stringify({
-    sessionId: '05c704',
-    runId: 'send-tool',
-    timestamp: Date.now(),
-    ...payload
+    ts: new Date().toISOString(),
+    event,
+    ...data
   });
   try {
-    fs.mkdirSync(path.dirname(DEBUG_LOG), { recursive: true });
-    fs.appendFileSync(DEBUG_LOG, line + '\n');
+    fs.mkdirSync(path.dirname(SEND_DEBUG_LOG), { recursive: true });
+    fs.appendFileSync(SEND_DEBUG_LOG, line + '\n');
   } catch (e) {
     // ignore
   }
-  fetch('http://127.0.0.1:7344/ingest/413c6b7f-6169-44d5-b5b7-7e630541117f', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '05c704' },
-    body: line
-  }).catch(() => {});
 }
 
 function rpc(method, endpoint, data = null, useRpcPort = false) {
@@ -140,12 +136,7 @@ async function sendCoins(toAddress, amountCure, opts) {
     }
     console.log('   (Restart cure3 once if POST /mempool/reset returns 404.)');
     console.log('   Or use --allow-chain to override.');
-    agentLog({
-      hypothesisId: 'H5',
-      location: 'send-curecoin.js',
-      message: 'blocked chained send',
-      data: { pending, mempool: mp.txCount }
-    });
+    debugSend('blocked_chained_send', { pending, mempool: mp.txCount });
     return false;
   }
 
@@ -170,12 +161,7 @@ async function sendCoins(toAddress, amountCure, opts) {
 
   if (sendResult.status !== 200) {
     console.log('❌ Wallet send failed:', sendResult.data);
-    agentLog({
-      hypothesisId: 'H4',
-      location: 'send-curecoin.js',
-      message: 'wallet send http fail',
-      data: { status: sendResult.status, body: sendResult.data }
-    });
+    debugSend('wallet_send_fail', { status: sendResult.status, body: sendResult.data });
     return false;
   }
 
@@ -183,16 +169,11 @@ async function sendCoins(toAddress, amountCure, opts) {
   const mpAfter = await getMempoolState();
   const inMempool = mpAfter.hashes.includes(txHash);
 
-  agentLog({
-    hypothesisId: 'H4',
-    location: 'send-curecoin.js',
-    message: 'send complete',
-    data: { txHash, inMempool, mempoolCount: mpAfter.txCount }
-  });
+  debugSend('send_complete', { txHash, inMempool, mempoolCount: mpAfter.txCount });
 
   if (!inMempool) {
     console.log('❌ Tx signed in wallet but NOT in node mempool:', txHash);
-    console.log('   Check .cursor/debug-05c704.log for sendTX errors.');
+    console.log('   Enable CURE_LOG_TX=1 on cure3, or CURE_DEBUG_SEND=1 for logs/send-debug.jsonl.');
     return false;
   }
 

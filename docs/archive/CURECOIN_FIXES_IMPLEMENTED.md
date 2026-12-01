@@ -1,3 +1,5 @@
+> Archived — see [CURECOIN_RUN.md](../../CURECOIN_RUN.md) for current operations.
+
 # 🎯 Curecoin bcoin Integration: Fixes Implemented
 
 **Date:** 2026-01-13  

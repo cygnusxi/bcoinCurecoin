@@ -3,6 +3,12 @@
 [![Build Status][circleci-status-img]][circleci-status-url]
 [![Coverage Status][coverage-status-img]][coverage-status-url]
 
+## Curecoin fork
+
+This repository is a **Curecoin mainnet** fork of bcoin (nTime, `strTxComment`, ports 9911/9912/9913). For running the node, sending CURE, and operator scripts, use **[CURECOIN_RUN.md](CURECOIN_RUN.md)** (canonical datadir `data-cure4`). Technical protocol notes: [CURECOIN_MODIFICATIONS.md](CURECOIN_MODIFICATIONS.md).
+
+---
+
 **Bcoin** is an alternative implementation of the Bitcoin protocol, written in
 JavaScript and C/C++ for Node.js.
 

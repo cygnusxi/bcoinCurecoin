@@ -24,6 +24,7 @@ yarn-debug.log*
 yarn-error.log*
 logs/curecoin-events.jsonl
 logs/curecoin-tx.jsonl
+logs/send-debug.jsonl
 logs/last-send.json
 logs/tx-*.hex
 logs/
@@ -37,10 +38,11 @@ pids
 # Build directory
 dist/
 
-# Curecoin Database files (Don't commit your blockchain!)
+# Curecoin database / chain data (do not commit)
 data/
+data-cure3/
+data-cure4/
 CurecoinSource-master/
-/data-cure3
-.cursor/debug-05c704.log
-/data-cure4.
-/data-cure4/curecoin
+
+# Local IDE / session logs
+.cursor/*.log

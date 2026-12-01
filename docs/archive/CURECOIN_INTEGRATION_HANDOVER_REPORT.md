@@ -1,3 +1,5 @@
+> Archived — see [CURECOIN_RUN.md](../../CURECOIN_RUN.md) for current operations.
+
 # 🔧 Curecoin-bcoin Integration: Post-Mortem Handover Report
 
 ## 1. 🏆 **The "Golden Configuration"**

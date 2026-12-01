@@ -2,21 +2,25 @@
 
 Recommended full-node runner: shared genesis/checkpoints, optional JSONL telemetry.
 
+For integration history and old guides, see [docs/archive/README.md](docs/archive/README.md).
+
 ## Run
 
 ```powershell
 cd bcoinCurecoin
 npm install
-node cure3.js
+node cure3.js -d data-cure4
 ```
 
-On startup (interactive terminal), `cure3.js` prompts for a **data folder** (`data`, `data-cure3`, …). Without a TTY it defaults to `data`.
+**Canonical mainnet datadir:** `data-cure4` (wallet + chain used for confirmed sends).
+
+On startup (interactive terminal), `cure3.js` prompts for a **data folder** (`data`, `data-cure4`, …). Without a TTY it defaults to `data`.
 
 ```powershell
-node cure3.js --data-dir data-cure3
+node cure3.js --data-dir data-cure4
 node cure3.js --pick-data
 node cure3.js --help
-$env:CURE_DATA_PREFIX='data-cure3'; node cure3.js
+$env:CURE_DATA_PREFIX='data-cure4'; node cure3.js
 $env:CURE_DATA_NO_PICK='1'; node cure3.js
 ```
 
@@ -25,22 +29,119 @@ The dashboard shows **Data folder**, **Data path**, and **Data source** (cli / e
 By default, `cure3.js` redraws a **fixed status table** every 2 seconds (`console.clear`). For scrolling logs (e.g. piping to a file), use:
 
 ```powershell
-$env:CURE_PLAIN_LOG='1'; node cure3.js
+$env:CURE_PLAIN_LOG='1'; node cure3.js -d data-cure4
 ```
+
+## Network ports and auth
+
+| Service | Port | Notes |
+|---------|------|--------|
+| P2P | 9911 | Curecoin mainnet peers |
+| Node HTTP | 9912 | Chain, mempool, `POST /broadcast` |
+| Wallet HTTP | 9913 | `primary` wallet, send API |
+| HTTP auth | `x:x` | Default bcoin wallet/node credentials |
+
+## Mainnet send (confirmed on network)
+
+Proven flow after sync:
+
+1. Start the node on **`data-cure4`** and wait until synced with outbound peers.
+2. Confirm spendable balance (use **confirmed** coins for a clean send).
+3. Send with **one** outstanding tx at a time (no wallet pending + empty mempool).
+4. Verify mempool acceptance, then Chainz / destination.
+
+```powershell
+# Terminal 1
+node cure3.js -d data-cure4
+
+# Terminal 2 — balance check (optional)
+curl -u x:x http://127.0.0.1:9913/wallet/primary/balance
+
+# Send (default fee rate 5000 sat/byte)
+node send-curecoin.js <B-address> <amount>
+
+# Optional
+node send-curecoin.js --rate=5000 <B-address> 0.01
+
+# Mempool count
+(Invoke-RestMethod http://127.0.0.1:9912/).mempool.tx
+```
+
+**Success checks**
+
+- `send-curecoin.js` prints `Accepted into node mempool` and a Chainz URL.
+- `(Invoke-RestMethod http://127.0.0.1:9912/mempool)` lists the tx hash.
+- Destination may show unconfirmed balance before a block confirms.
+
+**Wire sanity (Curecoin Core parity)**
+
+Curecoin always serializes `strTxComment` on the wire. An empty comment is **one byte** (`0x00` compact size) after `nLockTime`. Raw hex for a typical wallet send should end with `…<locktime>0000000000` (four locktime bytes + `00` comment length).
+
+```powershell
+node scripts/parse-tx-hex.js <txHex>
+```
+
+Compare constants and field order to Core sources:
+
+```powershell
+node scripts/compare-curecore.js
+# Default path: ../CurecoinSource/src
+```
+
+### Stuck or stale mempool
+
+If a prior send never propagated, or the wallet has abandoned txs but the node mempool is stale:
+
+```powershell
+node scripts/reset-pending-chain.js
+# Wallet clear, mempool nonempty only:
+node scripts/reset-pending-chain.js --mempool-only
+node scripts/reset-pending-chain.js --dry-run
+```
+
+`send-curecoin.js` blocks a new send when wallet pending **or** node mempool is nonempty (override with `--allow-chain` only if you understand chained unconfirmed spends).
+
+After **code changes** to tx serialization or relay, **restart** `cure3.js` before testing another send.
+
+### Operator scripts
+
+| Script | Purpose |
+|--------|---------|
+| [send-curecoin.js](send-curecoin.js) | Wallet send + mempool verification |
+| [scripts/reset-pending-chain.js](scripts/reset-pending-chain.js) | Abandon pending + `/mempool/reset` |
+| [scripts/parse-tx-hex.js](scripts/parse-tx-hex.js) | Decode hex; `--compare` vs Core |
+| [scripts/compare-curecore.js](scripts/compare-curecore.js) | Print Core vs local parity notes |
+| [scripts/verify-broadcast-tx.js](scripts/verify-broadcast-tx.js) | Local mempool insert test |
+| [CureWalletManager.py](CureWalletManager.py) | Wallet helper; saves `logs/tx-<hash>.hex` |
+
+Optional trace logging: `CURE_LOG_TX=1` (see environment table below).
 
 ## Environment variables
 
 | Variable | Purpose |
 |----------|---------|
 | `CURE_GENESIS_ONLY=1` | Validate genesis and exit (no P2P) |
-| `CURE_DATA_PREFIX` | Data directory (skips interactive menu). Example: `data-cure3` |
+| `CURE_DATA_PREFIX` | Data directory (skips interactive menu). Example: `data-cure4` |
 | `CURE_DATA_NO_PICK` | Set `1` to use `data` without interactive menu when `CURE_DATA_PREFIX` is unset |
-| CLI `--data-dir` / `-d` | Same as env, e.g. `node cure3.js -d data-cure3` |
+| CLI `--data-dir` / `-d` | Same as env, e.g. `node cure3.js -d data-cure4` |
 | CLI `--pick-data` | Force interactive menu (ignores `CURE_DATA_PREFIX`) |
 | `CURE_LOG_JSON=1` | Write machine-readable events to stderr (`CURE_JSON=...`) and `logs/curecoin-events.jsonl` |
 | `CURE_LOG_FILE` | Override JSONL path (default `logs/curecoin-events.jsonl`) |
 | `CURE_LOG_TX=1` | Log every wallet send + node relay raw hex to `logs/curecoin-tx.jsonl` and `CURE_TX_JSON=` on stderr |
 | `CURE_TX_LOG_FILE` | Override TX JSONL path (default `logs/curecoin-tx.jsonl`) |
+| `CURE_DEBUG_SEND=1` | Append one-line JSON events to `logs/send-debug.jsonl` from `send-curecoin.js` |
+
+## Maintenance (local disk)
+
+These paths are gitignored; safe to delete when cleaning test artifacts:
+
+| Path | Action |
+|------|--------|
+| `logs/tx-*.hex`, `logs/last-send.json` | Remove old test transaction dumps |
+| `logs/send-debug.jsonl` | Optional debug file from `CURE_DEBUG_SEND=1` |
+| `.cursor/*.log` | Remove session debug logs |
+| `data-cure3/` | Delete **after** confirming wallet funds live in `data-cure4` (saves disk) |
+| `data-cure4/` | **Keep** — canonical mainnet datadir |
 
 ## Quick checks
 
@@ -97,10 +198,10 @@ Run node with wire logging (while `cure3.js` is up):
 
 ```powershell
 $env:CURE_LOG_TX='1'
-node cure3.js
+node cure3.js -d data-cure4
 ```
 
-Wallet success means signed + mempool/broadcast attempted; network acceptance needs explorer confirmations.
+Wallet success means signed + mempool/broadcast attempted; network acceptance needs peers to accept the wire format and miners to include the tx.
 
 ## Legacy runners
 
