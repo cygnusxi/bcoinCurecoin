@@ -20,6 +20,7 @@ COIN = 1_000_000
 DEFAULT_RATE = int(os.environ.get('CURE_DEFAULT_FEE_RATE', '5000'))
 HOST = os.environ.get('CURE_DASHBOARD_HOST', '127.0.0.1')
 PORT = int(os.environ.get('CURE_DASHBOARD_PORT', '5050'))
+NODE_RELEASE = 'alpha 0.1.0'
 
 app = Flask(__name__)
 app.config['JSON_SORT_KEYS'] = False
@@ -124,6 +125,7 @@ def build_status() -> dict[str, Any]:
     history, _ = wallet_request('GET', f'/wallet/{WALLET_ID}/tx/history?limit=15')
 
     return {
+        'release': NODE_RELEASE,
         'wallet_online': wallet_ok == 200,
         'node_online': node_ok == 200,
         'wallet_version': wallet_root.get('version') if isinstance(wallet_root, dict) else None,

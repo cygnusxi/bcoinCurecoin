@@ -10,6 +10,7 @@ const { createTelemetry } = require('./lib/curecoin/telemetry');
 const { createConsoleDashboard, CHAIN_TIP } = require('./lib/curecoin/console-dashboard');
 const { resolveDataPrefix, shortenPath } = require('./lib/curecoin/data-prefix');
 const { startWebDashboard } = require('./lib/curecoin/web-dashboard');
+const { RELEASE, USER_AGENT } = require('./lib/curecoin/version');
 
 const telemetry = createTelemetry({ script: 'cure3' });
 const plainLog = process.env.CURE_PLAIN_LOG === '1';
@@ -56,7 +57,7 @@ const node = new bcoin.FullNode({
   logLevel: 'error',
   checkpoints: true,
   version: 60009,
-  agent: '/Curecoin:2.2.0.7/',
+  agent: USER_AGENT,
   services: 1,
   bip37: false,
   maxOutbound: 16,
@@ -148,6 +149,7 @@ function logPoolError(err) {
 
     telemetry.emit({
       event: 'node_started',
+      release: RELEASE,
       dataPrefix,
       walletEnabled,
       walletUrl: dashState.walletUrl,

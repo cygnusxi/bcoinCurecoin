@@ -479,7 +479,7 @@
         <img src="/static/curelogo.png" alt="Curecoin" onerror="this.style.display='none'" />
         <div>
           <h1>Curecoin Dashboard</h1>
-          <p class="sub">Local UI for <code>cure3.js</code> wallet · polls every 3s</p>
+          <p class="sub">alpha 0.1.0 · local <code>cure3.js</code> wallet · polls every 3s</p>
         </div>
       </div>
 
@@ -503,6 +503,7 @@
         <div>
           <h2>Connection</h2>
           <dl class="kv-list">
+            <div class="kv"><dt>Node release</dt><dd id="nodeRelease">—</dd></div>
             <div class="kv"><dt>Wallet HTTP</dt><dd>127.0.0.1:9913</dd></div>
             <div class="kv"><dt>Node HTTP</dt><dd>127.0.0.1:9912</dd></div>
             <div class="kv"><dt>Chain height</dt><dd id="chainHeight">—</dd></div>
@@ -615,6 +616,7 @@
         setDot(document.getElementById('ndot'), s.node_online);
         document.getElementById('walletStatus').textContent = s.wallet_online ? 'Online' : 'Offline';
         document.getElementById('nodeStatus').textContent = s.node_online ? 'Online' : 'Offline';
+        document.getElementById('nodeRelease').textContent = s.release || '—';
         document.getElementById('chainHeight').textContent = s.chain_height ?? '—';
         document.getElementById('mempoolCount').textContent = s.mempool?.tx_count ?? '—';
         document.getElementById('pendingCount').textContent = s.pending_wallet_txs ?? 0;

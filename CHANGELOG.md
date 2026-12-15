@@ -4,6 +4,10 @@
 
 ## unreleased
 
+### Curecoin fork
+
+- Public release **alpha 0.1.0** (`0.1.0-alpha` in `package.json`); user agent `/bcoin-curecoin:0.1.0-alpha/`.
+
 ### Wallet changes
 
 - A new `u` bucket is added to `txdb` that stores only spendable coins indexed by `account` and `value`.

@@ -1,5 +1,7 @@
 # bcoin Curecoin
 
+**Release: alpha 0.1.0**
+
 Curecoin **mainnet** full node and wallet, ported from [bcoin](https://github.com/bcoin-org/bcoin). Protocol changes include `nTime` handling, `strTxComment`, and network ports **9911** (P2P) / **9912** (node HTTP) / **9913** (wallet HTTP).
 
 ## Quick start

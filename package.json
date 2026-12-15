@@ -1,6 +1,6 @@
 {
   "name": "bcoin-curecoin",
-  "version": "2.2.0",
+  "version": "0.1.0-alpha",
   "description": "Curecoin mainnet full node — bcoin fork (nTime, strTxComment, P2P/HTTP/wallet ports 9911/9912/9913)",
   "license": "MIT",
   "repository": {

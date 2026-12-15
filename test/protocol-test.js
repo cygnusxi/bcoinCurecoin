@@ -19,8 +19,7 @@ const tx8 = common.readTX('tx8');
 const tx9 = common.readTX('tx9');
 
 describe('Protocol', function() {
-  const pkg = require('../lib/pkg');
-  const agent = `/bcoin:${pkg.version}/`;
+  const {USER_AGENT: agent} = require('../lib/curecoin/version');
   let parser, framer;
 
   beforeEach(() => {
