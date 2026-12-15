@@ -79,8 +79,10 @@ Proven flow after sync:
 # Terminal 1
 node curenode.js -d data-cure4
 
-# Terminal 2 — balance check (optional)
-curl -u x:x http://127.0.0.1:9913/wallet/primary/balance
+# Terminal 2 — balance check (optional; token written by curenode)
+$wt = (Get-Content -Raw data-cure4\.wallet-admin-token).Trim()
+curl "http://127.0.0.1:9913/wallet/primary/balance?token=$wt"
+# Or: $env:CURE_WALLET_ADMIN_TOKEN = $wt
 
 # Send (default fee rate 5000 sat/byte)
 node send-curecoin.js <B-address> <amount>
@@ -137,7 +139,7 @@ After **code changes** to tx serialization or relay, **restart** `curenode.js` b
 | [scripts/parse-tx-hex.js](scripts/parse-tx-hex.js) | Decode hex; `--compare` vs Core |
 | [scripts/compare-curecore.js](scripts/compare-curecore.js) | Print Core vs local parity notes |
 | [scripts/verify-broadcast-tx.js](scripts/verify-broadcast-tx.js) | Local mempool insert test |
-| [CureWalletManager.py](CureWalletManager.py) | Wallet helper; saves `logs/tx-<hash>.hex` |
+| [cli-tools/CureWalletManager.py](cli-tools/CureWalletManager.py) | Wallet helper (reads `.wallet-admin-token`); saves `cli-tools/logs/tx-<hash>.hex` |
 
 Web dashboard (with `curenode.js` running): **[http://127.0.0.1:5050](http://127.0.0.1:5050)** — started automatically unless `CURE_NO_WEB=1`. Send rules match `send-curecoin.js` (mempool guard; optional “allow chained send” in the UI).
 
@@ -151,6 +153,7 @@ Optional trace logging: `CURE_LOG_TX=1` (see environment table below).
 | `CURE_DATA_PREFIX` | Data directory (skips interactive menu). Example: `data-cure4` |
 | `CURE_DATA_NO_PICK` | Set `1` to use `data` without interactive menu when `CURE_DATA_PREFIX` is unset |
 | CLI `--data-dir` / `-d` | Same as env, e.g. `node curenode.js -d data-cure4` |
+| `CURE_WALLET_ADMIN_TOKEN` | Optional override for wallet HTTP admin token (default: `<datadir>/.wallet-admin-token` from `curenode.js`) |
 | CLI `--pick-data` | Force interactive menu (ignores `CURE_DATA_PREFIX`) |
 | `CURE_LOG_JSON=1` | Write machine-readable events to stderr (`CURE_JSON=...`) and `logs/curecoin-events.jsonl` |
 | `CURE_LOG_FILE` | Override JSONL path (default `logs/curecoin-events.jsonl`) |
@@ -207,12 +210,13 @@ If height stays at **1** for more than ~2 minutes, check JSONL for `poolCheckpoi
 
 ## Wallet send / raw TX debugging
 
-`POST /wallet/primary/send` returns **`tx`** (full raw hex) in the JSON body. [CureWalletManager.py](CureWalletManager.py) prints and saves it under `logs/tx-<hash>.hex` and `logs/last-send.json`.
+`POST /wallet/primary/send` returns **`tx`** (full raw hex) in the JSON body. [cli-tools/CureWalletManager.py](cli-tools/CureWalletManager.py) prints and saves it under `cli-tools/logs/tx-<hash>.hex` and `cli-tools/logs/last-send.json`.
 
 Recover a prior send:
 
 ```powershell
-curl -u x:x "http://127.0.0.1:9913/wallet/primary/tx/<display-txid>"
+$wt = (Get-Content -Raw data-cure4\.wallet-admin-token).Trim()
+curl "http://127.0.0.1:9913/wallet/primary/tx/<display-txid>?token=$wt"
 ```
 
 Compare to Curecoin Core `getrawtransaction`:

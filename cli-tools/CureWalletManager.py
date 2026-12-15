@@ -2,34 +2,57 @@
 Curecoin Wallet Manager
 Comprehensive tool for managing Curecoin wallets via bcoin HTTP API
 """
+import os
 import requests
 import json
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 # Configuration
 WALLET_URL = 'http://127.0.0.1:9913'
-API_KEY = 'x'
 LOGS_DIR = Path(__file__).resolve().parent / 'logs'
+DATA_PREFIX = Path(os.environ.get('CURE_DATA_PREFIX', 'data-cure4')).resolve()
+
+
+def load_admin_token():
+    env_tok = os.environ.get('CURE_WALLET_ADMIN_TOKEN', '').strip()
+    if env_tok:
+        return env_tok
+    token_path = DATA_PREFIX / '.wallet-admin-token'
+    if token_path.is_file():
+        return token_path.read_text(encoding='utf-8').strip()
+    return None
+
+
+def with_admin_token(endpoint: str) -> str:
+    token = load_admin_token()
+    if not token:
+        return endpoint
+    sep = '&' if '?' in endpoint else '?'
+    return f'{endpoint}{sep}token={quote(token, safe="")}'
+
 
 def rpc(method, endpoint, data=None, silent=False):
     """Make HTTP request to wallet API"""
-    url = f"{WALLET_URL}{endpoint}"
-    auth = ('x', API_KEY)
+    url = f"{WALLET_URL}{with_admin_token(endpoint)}"
     headers = {'Content-Type': 'application/json'}
+
+    if load_admin_token() is None and not silent:
+        print('   ⚠️  No wallet admin token; set CURE_DATA_PREFIX or CURE_WALLET_ADMIN_TOKEN')
     
     try:
         if not silent:
             print(f"   → {method} {endpoint}")
         
         if method == 'GET':
-            response = requests.get(url, auth=auth, headers=headers)
+            response = requests.get(url, headers=headers, timeout=60)
         elif method == 'POST':
-            response = requests.post(url, json=data, auth=auth, headers=headers)
+            response = requests.post(url, json=data, headers=headers, timeout=60)
         elif method == 'PUT':
-            response = requests.put(url, json=data, auth=auth, headers=headers)
+            response = requests.put(url, json=data, headers=headers, timeout=60)
         elif method == 'DELETE':
-            response = requests.delete(url, auth=auth, headers=headers)
+            response = requests.delete(url, headers=headers, timeout=60)
         
         return response.json(), response.status_code
     except requests.exceptions.ConnectionError:
@@ -75,7 +98,8 @@ def save_tx_payload(result, source='send'):
     else:
         print("  ⚠️  No raw hex in response (try GET /wallet/primary/tx/<hash>)")
         if tx_hash:
-            print(f"     curl -u x:x {WALLET_URL}/wallet/primary/tx/{tx_hash}")
+            tok = load_admin_token() or '<token>'
+            print(f'     curl "{WALLET_URL}/wallet/primary/tx/{tx_hash}?token={tok}"')
 
 def list_wallets():
     """List all wallets"""

@@ -9,11 +9,12 @@
   },
   "homepage": "https://github.com/cygnusxi/bcoinCurecoin",
   "bugs": {
-    "url": "https://github.com/bcoin-org/bcoin/issues"
+    "url": "https://github.com/cygnusxi/bcoinCurecoin/issues"
   },
-  "author": "Fedor Indutny <fedor@indutny.com>",
+  "author": "cygnusxi (https://github.com/cygnusxi)",
   "contributors": [
-    "Christopher Jeffrey <chjjeffrey@gmail.com>"
+    "Fedor Indutny <fedor@indutny.com> (bcoin)",
+    "Christopher Jeffrey <chjjeffrey@gmail.com> (bcoin)"
   ],
   "keywords": [
     "bcoin",
@@ -24,7 +25,7 @@
     "wallet"
   ],
   "engines": {
-    "node": ">=10.0.0"
+    "node": ">=20.0.0"
   },
   "dependencies": {
     "bcfg": "git+https://github.com/bcoin-org/bcfg.git#semver:~0.1.7",
