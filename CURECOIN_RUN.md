@@ -7,6 +7,7 @@ For integration history and old guides, see [docs/archive/README.md](docs/archiv
 ## Run
 
 ```powershell
+git clone https://github.com/cygnusxi/bcoinCurecoin.git
 cd bcoinCurecoin
 npm install
 node cure3.js -d data-cure4
@@ -118,8 +119,10 @@ After **code changes** to tx serialization or relay, **restart** `cure3.js` befo
 Web dashboard (with `cure3.js` running):
 
 ```powershell
+# From repository root
 cd bcoinCurecoin
-.\.venv\Scripts\Activate.ps1
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1   # macOS/Linux: source .venv/bin/activate
 pip install -r cure-dashboard\requirements.txt
 python cure-dashboard\app.py
 # Open http://127.0.0.1:5050

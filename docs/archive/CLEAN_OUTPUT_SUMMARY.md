@@ -19,8 +19,8 @@ The node output has been dramatically simplified from verbose logging to a clean
 [warning] (chain) Difficulty mismatch at height 150: block=0x1c0566be expected=0x1c05de54
 📥 Received inv from 138.197.211.36:9911 (500 items)
 [warning] (net) Error: Verification failure: duplicate...
-    at Chain._add (lib\blockchain\chain.js:1528:13)
-    at Chain.add (lib\blockchain\chain.js:1482:25)
+    at Chain._add (lib/blockchain/chain.js:1528:13)
+    at Chain.add (lib/blockchain/chain.js:1482:25)
     [... 50 more lines of stack trace ...]
 ```
 

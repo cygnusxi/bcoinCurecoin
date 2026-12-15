@@ -43,7 +43,8 @@ This project inherits bcoin's MIT license and substantial codebase from bcoin-or
 
 ## License
 
-- Copyright (c) 2014-2015, Fedor Indutny (MIT License).
-- Copyright (c) 2014-2017, Christopher Jeffrey (MIT License).
+MIT License. See [LICENSE](LICENSE).
 
-See [LICENSE](LICENSE) for more info.
+- Copyright (c) 2014-2015, Fedor Indutny (bcoin).
+- Copyright (c) 2014-2017, Christopher Jeffrey (bcoin).
+- Copyright (c) 2025-2026, Curecoin bcoin port contributors ([bcoinCurecoin](https://github.com/cygnusxi/bcoinCurecoin)).
