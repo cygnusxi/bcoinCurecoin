@@ -186,6 +186,18 @@ To test the modifications:
 3. Calculate transaction hashes to ensure they match expected values
 4. Verify the genesis block hash matches: `00000ce427729d5393dbf9f464e7a1d2c039e393e881f93448516b1530b688fc`
 
+## Chain validation (alpha)
+
+The Curecoin port **intentionally relaxes** parts of bcoin’s chain verification so the node can sync **live mainnet** before all Curecoin-specific rules are implemented. **Do not** describe this build as fully validating relative to Curecoin Core.
+
+| Location | What happens |
+|----------|----------------|
+| [`lib/blockchain/chain.js`](lib/blockchain/chain.js) `verify()` / bits (~510–520) | Per-block `bits` from peers may differ from bcoin’s Bitcoin retarget; node **does not** reject on mismatch. PoW **hash vs. target** still applies elsewhere in verification. |
+| Same file, `verifyInputs()` (~855–1004) | Builds coin view, checks spends/fees/sigops for many paths, but **does not** run `tx.verifyAsync` / script execution — **all block scripts are trusted** once the block is connected. |
+| Same file, reward branch (~933–976) | **PoW** coinbase capped before hardfork height **257322**; **PoS / post-hardfork** uses relaxed checks (see `LARGE_POS_THRESHOLD` debug logging). |
+
+User-facing summary: [README.md — Consensus validation](README.md#consensus-validation-not-core-parity) and [CURECOIN_RUN.md — Consensus validation](CURECOIN_RUN.md#consensus-validation-alpha).
+
 ## Future Enhancements
 
 Potential future enhancements for full Curecoin support:

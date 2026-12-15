@@ -48,6 +48,10 @@ async function startNode() {
 const walletAdminToken = crypto.randomBytes(32).toString('hex');
 writeWalletAdminToken(dataPrefix, walletAdminToken);
 
+let webDash = null;
+let nodeOpened = false;
+let shuttingDown = false;
+
 const node = new bcoin.FullNode({
   network: 'curecoin',
   db: 'leveldb',
@@ -127,6 +131,58 @@ function logPoolError(err) {
 
   const dashboard = createConsoleDashboard(dashState);
 
+  async function shutdown(signal) {
+    if (shuttingDown) {
+      process.exit(signal === 'SIGINT' ? 130 : 143);
+      return;
+    }
+    shuttingDown = true;
+
+    telemetry.emit({ event: 'shutdown', signal: signal || 'unknown' });
+    dashboard.stopTicker();
+
+    if (plainLog) {
+      console.log(`\nShutting down (${signal || 'exit'})…`);
+    } else {
+      console.clear();
+      process.stdout.write(`Shutting down (${signal || 'exit'})…\n`);
+    }
+
+    if (webDash && webDash.server) {
+      await new Promise((resolve) => {
+        webDash.server.close(() => resolve());
+      });
+    }
+
+    if (nodeOpened) {
+      try {
+        await node.close();
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        if (plainLog)
+          console.error('Node close error:', msg);
+        telemetry.emit({ event: 'shutdown_error', message: msg });
+      }
+    }
+
+    const code = signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 0;
+    process.exit(code);
+  }
+
+  process.once('SIGINT', () => {
+    shutdown('SIGINT').catch((err) => {
+      console.error('Shutdown failed:', err.message);
+      process.exit(1);
+    });
+  });
+
+  process.once('SIGTERM', () => {
+    shutdown('SIGTERM').catch((err) => {
+      console.error('Shutdown failed:', err.message);
+      process.exit(1);
+    });
+  });
+
   try {
     const fs = require('fs');
     const dataPath = path.resolve(dataPrefix, 'curecoin');
@@ -135,10 +191,10 @@ function logPoolError(err) {
       fs.mkdirSync(blocksPath, { recursive: true });
 
     await node.open();
+    nodeOpened = true;
     await node.connect();
     await node.startSync();
 
-    let webDash = null;
     if (process.env.CURE_NO_WEB !== '1') {
       webDash = startWebDashboard({
         uiDir: path.join(__dirname, 'dashboard'),

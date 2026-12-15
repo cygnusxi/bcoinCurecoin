@@ -29,6 +29,19 @@ With the node running, open **[http://127.0.0.1:5050](http://127.0.0.1:5050)** (
 
 This software is **alpha** quality. Treat the Curecoin network and this node as **experimental**: use **small amounts only**, keep backups of your wallet datadir, and assume bugs may cause loss of funds or failed relay. You are solely responsible for securing your keys and data.
 
+### Consensus validation (not Core-parity)
+
+This fork **does not** enforce the same full consensus rules as Curecoin Core. It is tuned to **sync and follow the live mainnet** with peers, not to act as an independent fully validating node.
+
+| Area | Behavior in this alpha |
+|------|-------------------------|
+| **Script / signature checks** | **Disabled** on connected blocks — historical Curecoin scripts are not run through bcoin’s verifier ([`lib/blockchain/chain.js`](lib/blockchain/chain.js), `verifyInputs`). |
+| **Difficulty bits** | Bitcoin-style `getTarget()` mismatch is **not** rejected; PoW **hash &lt; target** is still required. |
+| **Block rewards** | Strict coinbase checks apply to **pre–hardfork PoW** blocks; **PoS / post-hardfork** rewards use relaxed rules. |
+| **Wallet / mempool** | Your **sends** are still signed locally; relay acceptance depends on peers and mempool policy. |
+
+**Implications for testers:** do not assume this node would reject the same invalid blocks as Core. Prefer syncing with multiple outbound peers, use checkpoints, and treat chain state as **best-effort** until validation is hardened. Details: [CURECOIN_RUN.md — Consensus validation](CURECOIN_RUN.md#consensus-validation-alpha).
+
 ## Documentation
 
 | Document | Contents |

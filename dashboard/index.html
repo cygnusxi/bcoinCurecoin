@@ -589,6 +589,28 @@
       return 'https://chainz.cryptoid.info/cure/tx.dws?' + hash + '.htm';
     }
 
+    function txConfSortKey(tx) {
+      const c = tx.confirmations;
+      if (c == null) return -1;
+      return c;
+    }
+
+    function sortHistoryByConfirmations(txs) {
+      return txs.slice().sort((a, b) => {
+        const byConf = txConfSortKey(a) - txConfSortKey(b);
+        if (byConf !== 0) return byConf;
+        return (b.mtime || 0) - (a.mtime || 0);
+      });
+    }
+
+    function openExplorerInBackground(link) {
+      const win = window.open(link, '_blank', 'noopener,noreferrer');
+      if (win) {
+        try { win.blur(); } catch (_) {}
+      }
+      window.focus();
+    }
+
     function fmt(n) {
       return typeof n === 'number' ? n.toFixed(6) : '—';
     }
@@ -640,7 +662,7 @@
         }
 
         const list = document.getElementById('txList');
-        const hist = s.history || [];
+        const hist = sortHistoryByConfirmations(s.history || []);
         if (!hist.length) {
           list.innerHTML = '<li class="tx-empty">No recent transactions</li>';
         } else {
@@ -677,7 +699,7 @@
         if (data.ok) {
           const link = data.explorer || explorerUrl(data.tx_hash);
           showBanner('Sent — mempool OK · ' + data.tx_hash + ' — see Chainz', 'success');
-          window.open(link, '_blank');
+          openExplorerInBackground(link);
           await refresh();
         } else {
           let msg = data.error || 'Send failed';

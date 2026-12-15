@@ -4,6 +4,29 @@ Recommended full-node runner: shared genesis/checkpoints, optional JSONL telemet
 
 For integration history and old guides, see [docs/archive/README.md](docs/archive/README.md).
 
+## Consensus validation (alpha)
+
+**This node is not consensus-equivalent to Curecoin Core.** It is an alpha port meant to sync mainnet, hold a wallet, and relay transactions — with several **validation shortcuts** documented in [`lib/blockchain/chain.js`](lib/blockchain/chain.js).
+
+What is **relaxed or skipped**
+
+1. **Script verification** — For blocks past checkpoints, ECDSA/script checks on transactions in a block are **not executed** (`verifyInputs` returns after coin-view updates). Comment in code: *“SKIP ALL SCRIPT VERIFICATION - trust network consensus”* (~line 1002).
+2. **Difficulty bits** — If a block’s `bits` field does not match bcoin’s Bitcoin-style retarget, the node **logs and continues** instead of rejecting (~lines 510–520). PoW blocks still must satisfy **hash &lt; target** for the header they carry.
+3. **Coinbase / PoS rewards** — Pre-hardfork (height ≤ 257322) **PoW** coinbase amounts are checked against the local reward schedule + fees. **PoS** and post-hardfork blocks use **lenient** reward checks (large subsidies only logged).
+
+What still runs
+
+- Header/linkage checks, much of `verify()` / contextual structure, duplicate spend checks in the UTXO view, fee accumulation limits, sigop cost limits, and checkpoint/historical fast paths as in upstream bcoin.
+- Wallet signing and mempool policy for **your** transactions (separate from block script skipping).
+
+**Operator guidance**
+
+- Use **outbound peers** on the real network (port **9911**); do not treat this binary as a security gate for third-party blocks.
+- **`checkpoints: true`** (default in `curenode.js`) speeds historical sync; understand it trusts checkpointed prefixes.
+- For protocol depth see [CURECOIN_MODIFICATIONS.md — Chain validation](CURECOIN_MODIFICATIONS.md#chain-validation-alpha).
+
+Re-enabling strict validation is future work (Curecoin KGW difficulty, full PoS rewards, script rules for legacy txs).
+
 ## Run
 
 ```powershell
