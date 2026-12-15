@@ -1,79 +1,47 @@
-# Bcoin
+# bcoin Curecoin
 
-[![Build Status][circleci-status-img]][circleci-status-url]
-[![Coverage Status][coverage-status-img]][coverage-status-url]
+Curecoin **mainnet** full node and wallet, ported from [bcoin](https://github.com/bcoin-org/bcoin). Protocol changes include `nTime` handling, `strTxComment`, and network ports **9911** (P2P) / **9912** (node HTTP) / **9913** (wallet HTTP).
 
-## Curecoin fork
+## Quick start
 
-This repository is a **Curecoin mainnet** fork of bcoin (nTime, `strTxComment`, ports 9911/9912/9913). For running the node, sending CURE, and operator scripts, use **[CURECOIN_RUN.md](CURECOIN_RUN.md)** (canonical datadir `data-cure4`). Technical protocol notes: [CURECOIN_MODIFICATIONS.md](CURECOIN_MODIFICATIONS.md).
+Tested on **Node.js v24.12.0**.
 
----
-
-**Bcoin** is an alternative implementation of the Bitcoin protocol, written in
-JavaScript and C/C++ for Node.js.
-
-Bcoin is well tested and aware of all known consensus rules. It is currently
-used in production as the consensus backend and wallet system for
-[purse.io][purse].
-
-## Uses
-
-- Full Node
-- SPV Node
-- Wallet Backend
-- Mining Backend (getblocktemplate support)
-- Layer 2 Backend (lightning)
-- General Purpose Bitcoin Library
-
-## Install
-
-```
-$ git clone https://github.com/bcoin-org/bcoin
-$ cd bcoin
-$ npm rebuild
-$ ./bin/bcoin
+```bash
+git clone https://github.com/cygnusxi/bcoinCurecoin.git
+cd bcoinCurecoin
+npm install
+npm start
 ```
 
-See the [Getting started][guide] guide for more in-depth installation
-instructions, including verifying releases. If you're upgrading, see the
-latest changes via the [Changelog][changelog].
+`npm start` runs [`cure3.js`](cure3.js). On first launch in a terminal, you will be prompted for a **data directory** (for example `data-cure4`). To pick a folder non-interactively:
+
+```bash
+node cure3.js -d data-cure4
+```
+
+### Web dashboard
+
+With the node running, open **[http://127.0.0.1:5050](http://127.0.0.1:5050)** (built-in UI started by `cure3.js`). An optional legacy Flask UI lives in [`cure-dashboard/`](cure-dashboard/app.py) on the same port if run separately.
+
+### Alpha / testnet disclaimer
+
+This software is **alpha** quality. Treat the Curecoin network and this node as **experimental**: use **small amounts only**, keep backups of your wallet datadir, and assume bugs may cause loss of funds or failed relay. You are solely responsible for securing your keys and data.
 
 ## Documentation
 
-- General docs: [docs/](docs/README.md)
-- Wallet and node API docs: https://bcoin.io/api-docs/
-- Library API docs: https://bcoin.io/docs/
+| Document | Contents |
+|----------|----------|
+| [CURECOIN_RUN.md](CURECOIN_RUN.md) | Running the node, sends, scripts, environment variables |
+| [CURECOIN_MODIFICATIONS.md](CURECOIN_MODIFICATIONS.md) | Protocol and implementation notes |
+| [docs/archive/README.md](docs/archive/README.md) | Older integration guides |
 
-## Support
+## Upstream bcoin
 
-Join us on [freenode][freenode] in the [#bcoin][irc] channel.
-
-## Disclaimer
-
-Bcoin does not guarantee you against theft or lost funds due to bugs, mishaps,
-or your own incompetence. You and you alone are responsible for securing your
-money.
-
-## Contribution and License Agreement
-
-If you contribute code to this project, you are implicitly allowing your code
-to be distributed under the MIT license. You are also implicitly verifying that
-all code is your original work. `</legalese>`
+This project inherits bcoin's MIT license and substantial codebase from bcoin-org/bcoin. General bcoin library documentation still applies to shared APIs; see [docs/](docs/README.md) and https://bcoin.io/docs/ for upstream references.
 
 ## License
 
 - Copyright (c) 2014-2015, Fedor Indutny (MIT License).
 - Copyright (c) 2014-2017, Christopher Jeffrey (MIT License).
 
-See LICENSE for more info.
-
-[purse]: https://purse.io
-[guide]: docs/getting-started.md
-[freenode]: https://freenode.net/
-[irc]: irc://irc.freenode.net/bcoin
-[changelog]: CHANGELOG.md
-
-[coverage-status-img]: https://codecov.io/gh/bcoin-org/bcoin/badge.svg?branch=master
-[coverage-status-url]: https://codecov.io/gh/bcoin-org/bcoin?branch=master
-[circleci-status-img]: https://circleci.com/gh/bcoin-org/bcoin/tree/master.svg?style=shield
-[circleci-status-url]: https://circleci.com/gh/bcoin-org/bcoin/tree/master
+See [LICENSE](LICENSE) for more info.

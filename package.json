@@ -1,10 +1,13 @@
 {
-  "name": "bcoin",
+  "name": "bcoin-curecoin",
   "version": "2.2.0",
-  "description": "Bitcoin bike-shed",
+  "description": "Curecoin mainnet full node — bcoin fork (nTime, strTxComment, P2P/HTTP/wallet ports 9911/9912/9913)",
   "license": "MIT",
-  "repository": "git://github.com/bcoin-org/bcoin.git",
-  "homepage": "https://github.com/bcoin-org/bcoin",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cygnusxi/bcoinCurecoin.git"
+  },
+  "homepage": "https://github.com/cygnusxi/bcoinCurecoin",
   "bugs": {
     "url": "https://github.com/bcoin-org/bcoin/issues"
   },
@@ -14,6 +17,7 @@
   ],
   "keywords": [
     "bcoin",
+    "curecoin",
     "bitcoin",
     "blockchain",
     "cryptocurrency",
@@ -95,6 +99,7 @@
     "bwallet-cli": "./bin/bwallet-cli"
   },
   "scripts": {
+    "start": "node cure3.js",
     "browserify": "browserify -s bcoin lib/bcoin-browser.js | uglifyjs -c > bcoin.js",
     "clean": "rm -f {browser/,}{bcoin.js,bcoin-worker.js,app.js,worker.js}",
     "docs": "jsdoc -c jsdoc.json",

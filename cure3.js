@@ -9,6 +9,7 @@ const { applyExtraCheckpoints } = require('./lib/curecoin/checkpoints');
 const { createTelemetry } = require('./lib/curecoin/telemetry');
 const { createConsoleDashboard, CHAIN_TIP } = require('./lib/curecoin/console-dashboard');
 const { resolveDataPrefix, shortenPath } = require('./lib/curecoin/data-prefix');
+const { startWebDashboard } = require('./lib/curecoin/web-dashboard');
 
 const telemetry = createTelemetry({ script: 'cure3' });
 const plainLog = process.env.CURE_PLAIN_LOG === '1';
@@ -66,8 +67,7 @@ const node = new bcoin.FullNode({
     '62.171.183.244:9911',
     '160.32.81.244:9911',
     '195.240.83.199',
-    '75.49.198.211',
-    '195.240.83.199'
+    '75.49.198.211'
   ],
   plugins: [walletPlugin],
   loader: require,
@@ -107,6 +107,7 @@ function logPoolError(err) {
     poolSyncing: false,
     poolCheckpoints: false,
     walletUrl: null,
+    webUrl: null,
     dataShort: dataName,
     dataPath: dataPrefix,
     dataPathShort: shortenPath(dataPrefix),
@@ -129,6 +130,19 @@ function logPoolError(err) {
     await node.connect();
     await node.startSync();
 
+    let webDash = null;
+    if (process.env.CURE_NO_WEB !== '1') {
+      webDash = startWebDashboard({
+        uiDir: path.join(__dirname, 'dashboard'),
+        onLog: (msg) => {
+          if (plainLog)
+            console.log(msg);
+          telemetry.emit({ event: 'web_dashboard', message: msg });
+        }
+      });
+      dashState.webUrl = webDash.url;
+    }
+
     const walletEnabled = node.has('walletdb');
     dashState.walletUrl = walletEnabled ? 'http://localhost:9913' : null;
 
@@ -137,6 +151,7 @@ function logPoolError(err) {
       dataPrefix,
       walletEnabled,
       walletUrl: dashState.walletUrl,
+      webUrl: dashState.webUrl,
       poolVersion: node.pool ? node.pool.options.version : null
     });
 

@@ -18,10 +18,15 @@ node_modules/
 # Optional eslint cache
 .eslintcache
 
+# Environment and secrets
+.env
+.env.*
+
 # Logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+*.log
 logs/curecoin-events.jsonl
 logs/curecoin-tx.jsonl
 logs/send-debug.jsonl
@@ -40,11 +45,17 @@ dist/
 
 # Curecoin database / chain data (do not commit)
 data/
-data-cure3/
-data-cure4/
+data-*/
+data*/
+*.ldb
+*.db
 CurecoinSource-master/
+
+# Python / Flask dashboard artifacts
+__pycache__/
+*.pyc
+.venv/
+venv/
 
 # Local IDE / session logs
 .cursor/*.log
-/data-cure4.
-cure-dashboard/__pycache__/app.cpython-314.pyc
