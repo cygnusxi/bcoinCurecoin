@@ -603,14 +603,6 @@
       });
     }
 
-    function openExplorerInBackground(link) {
-      const win = window.open(link, '_blank', 'noopener,noreferrer');
-      if (win) {
-        try { win.blur(); } catch (_) {}
-      }
-      window.focus();
-    }
-
     function fmt(n) {
       return typeof n === 'number' ? n.toFixed(6) : '—';
     }
@@ -697,9 +689,7 @@
         });
         const data = await res.json();
         if (data.ok) {
-          const link = data.explorer || explorerUrl(data.tx_hash);
-          showBanner('Sent — mempool OK · ' + data.tx_hash + ' — see Chainz', 'success');
-          openExplorerInBackground(link);
+          showBanner('Sent — mempool OK · ' + data.tx_hash, 'success');
           await refresh();
         } else {
           let msg = data.error || 'Send failed';
