@@ -105,7 +105,7 @@ function main() {
       core: 9912,
       local: Network.rpcPort,
       ok: Network.rpcPort === 9912,
-      note: 'cure3 http'
+      note: 'curenode http'
     },
     {
       field: 'policy.MIN_RELAY (global)',

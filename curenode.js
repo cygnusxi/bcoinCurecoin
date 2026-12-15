@@ -12,7 +12,7 @@ const { resolveDataPrefix, shortenPath } = require('./lib/curecoin/data-prefix')
 const { startWebDashboard } = require('./lib/curecoin/web-dashboard');
 const { RELEASE, USER_AGENT } = require('./lib/curecoin/version');
 
-const telemetry = createTelemetry({ script: 'cure3' });
+const telemetry = createTelemetry({ script: 'curenode' });
 const plainLog = process.env.CURE_PLAIN_LOG === '1';
 
 const cure = Network.get('curecoin');

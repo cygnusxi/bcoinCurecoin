@@ -15,15 +15,15 @@ npm install
 npm start
 ```
 
-`npm start` runs [`cure3.js`](cure3.js). On first launch in a terminal, you will be prompted for a **data directory** (for example `data-cure4`). To pick a folder non-interactively:
+`npm start` runs [`curenode.js`](curenode.js). On first launch in a terminal, you will be prompted for a **data directory** (for example `data-cure4`). To pick a folder non-interactively:
 
 ```bash
-node cure3.js -d data-cure4
+node curenode.js -d data-cure4
 ```
 
 ### Web dashboard
 
-With the node running, open **[http://127.0.0.1:5050](http://127.0.0.1:5050)** (built-in UI started by `cure3.js`). An optional legacy Flask UI lives in [`cure-dashboard/`](cure-dashboard/app.py) on the same port if run separately.
+With the node running, open **[http://127.0.0.1:5050](http://127.0.0.1:5050)** (built-in UI started by `curenode.js`). An optional legacy Flask UI lives in [`cure-dashboard/`](cure-dashboard/app.py) on the same port if run separately.
 
 ### Alpha / testnet disclaimer
 

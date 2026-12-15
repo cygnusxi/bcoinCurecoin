@@ -1,6 +1,6 @@
 """
 Local Curecoin operator dashboard (Flask).
-Requires cure3.js with wallet HTTP (9913) and node HTTP (9912).
+Requires curenode.js with wallet HTTP (9913) and node HTTP (9912).
 Binds to 127.0.0.1 only by default.
 """
 
@@ -45,7 +45,7 @@ def wallet_request(method: str, path: str, data: dict | None = None) -> tuple[An
             body = {'error': r.text or r.reason}
         return body, r.status_code
     except requests.exceptions.ConnectionError:
-        return {'error': 'Cannot connect to wallet HTTP (is cure3 running on 9913?)'}, 0
+        return {'error': 'Cannot connect to wallet HTTP (is curenode running on 9913?)'}, 0
     except requests.exceptions.Timeout:
         return {'error': 'Wallet request timed out'}, 0
     except requests.RequestException as exc:

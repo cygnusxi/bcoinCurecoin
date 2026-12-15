@@ -101,7 +101,7 @@ async function sendCoins(toAddress, amountCure, opts) {
 
   const walletInfo = await rpc('GET', '/');
   if (walletInfo.status !== 200) {
-    console.log('❌ Cannot connect to wallet (port 9913). Is cure3 running?');
+    console.log('❌ Cannot connect to wallet (port 9913). Is curenode running?');
     return false;
   }
 
@@ -134,7 +134,7 @@ async function sendCoins(toAddress, amountCure, opts) {
     } else {
       console.log('   Run: node scripts/reset-pending-chain.js');
     }
-    console.log('   (Restart cure3 once if POST /mempool/reset returns 404.)');
+    console.log('   (Restart curenode once if POST /mempool/reset returns 404.)');
     console.log('   Or use --allow-chain to override.');
     debugSend('blocked_chained_send', { pending, mempool: mp.txCount });
     return false;
@@ -173,7 +173,7 @@ async function sendCoins(toAddress, amountCure, opts) {
 
   if (!inMempool) {
     console.log('❌ Tx signed in wallet but NOT in node mempool:', txHash);
-    console.log('   Enable CURE_LOG_TX=1 on cure3, or CURE_DEBUG_SEND=1 for logs/send-debug.jsonl.');
+    console.log('   Enable CURE_LOG_TX=1 on curenode, or CURE_DEBUG_SEND=1 for logs/send-debug.jsonl.');
     return false;
   }
 

@@ -1,4 +1,4 @@
-# Curecoin node (cure3.js)
+# Curecoin node (curenode.js)
 
 Recommended full-node runner: shared genesis/checkpoints, optional JSONL telemetry.
 
@@ -10,27 +10,27 @@ For integration history and old guides, see [docs/archive/README.md](docs/archiv
 git clone https://github.com/cygnusxi/bcoinCurecoin.git
 cd bcoinCurecoin
 npm install
-node cure3.js -d data-cure4
+node curenode.js -d data-cure4
 ```
 
 **Canonical mainnet datadir:** `data-cure4` (wallet + chain used for confirmed sends).
 
-On startup (interactive terminal), `cure3.js` prompts for a **data folder** (`data`, `data-cure4`, …). Without a TTY it defaults to `data`.
+On startup (interactive terminal), `curenode.js` prompts for a **data folder** (`data`, `data-cure4`, …). Without a TTY it defaults to `data`.
 
 ```powershell
-node cure3.js --data-dir data-cure4
-node cure3.js --pick-data
-node cure3.js --help
-$env:CURE_DATA_PREFIX='data-cure4'; node cure3.js
-$env:CURE_DATA_NO_PICK='1'; node cure3.js
+node curenode.js --data-dir data-cure4
+node curenode.js --pick-data
+node curenode.js --help
+$env:CURE_DATA_PREFIX='data-cure4'; node curenode.js
+$env:CURE_DATA_NO_PICK='1'; node curenode.js
 ```
 
 The dashboard shows **Data folder**, **Data path**, and **Data source** (cli / env / interactive / default).
 
-By default, `cure3.js` redraws a **fixed status table** every 2 seconds (`console.clear`). For scrolling logs (e.g. piping to a file), use:
+By default, `curenode.js` redraws a **fixed status table** every 2 seconds (`console.clear`). For scrolling logs (e.g. piping to a file), use:
 
 ```powershell
-$env:CURE_PLAIN_LOG='1'; node cure3.js -d data-cure4
+$env:CURE_PLAIN_LOG='1'; node curenode.js -d data-cure4
 ```
 
 ## Network ports and auth
@@ -53,7 +53,7 @@ Proven flow after sync:
 
 ```powershell
 # Terminal 1
-node cure3.js -d data-cure4
+node curenode.js -d data-cure4
 
 # Terminal 2 — balance check (optional)
 curl -u x:x http://127.0.0.1:9913/wallet/primary/balance
@@ -102,7 +102,7 @@ node scripts/reset-pending-chain.js --dry-run
 
 `send-curecoin.js` blocks a new send when wallet pending **or** node mempool is nonempty (override with `--allow-chain` only if you understand chained unconfirmed spends).
 
-After **code changes** to tx serialization or relay, **restart** `cure3.js` before testing another send.
+After **code changes** to tx serialization or relay, **restart** `curenode.js` before testing another send.
 
 ### Operator scripts
 
@@ -116,7 +116,7 @@ After **code changes** to tx serialization or relay, **restart** `cure3.js` befo
 | [CureWalletManager.py](CureWalletManager.py) | Wallet helper; saves `logs/tx-<hash>.hex` |
 | [cure-dashboard/app.py](cure-dashboard/app.py) | Local Flask UI (status + send) on port 5050 |
 
-Web dashboard (with `cure3.js` running):
+Web dashboard (with `curenode.js` running):
 
 ```powershell
 # From repository root
@@ -139,7 +139,7 @@ Optional trace logging: `CURE_LOG_TX=1` (see environment table below).
 | `CURE_GENESIS_ONLY=1` | Validate genesis and exit (no P2P) |
 | `CURE_DATA_PREFIX` | Data directory (skips interactive menu). Example: `data-cure4` |
 | `CURE_DATA_NO_PICK` | Set `1` to use `data` without interactive menu when `CURE_DATA_PREFIX` is unset |
-| CLI `--data-dir` / `-d` | Same as env, e.g. `node cure3.js -d data-cure4` |
+| CLI `--data-dir` / `-d` | Same as env, e.g. `node curenode.js -d data-cure4` |
 | CLI `--pick-data` | Force interactive menu (ignores `CURE_DATA_PREFIX`) |
 | `CURE_LOG_JSON=1` | Write machine-readable events to stderr (`CURE_JSON=...`) and `logs/curecoin-events.jsonl` |
 | `CURE_LOG_FILE` | Override JSONL path (default `logs/curecoin-events.jsonl`) |
@@ -210,11 +210,11 @@ Compare to Curecoin Core `getrawtransaction`:
 node scripts/parse-tx-hex.js --compare <ourHex> <coreHex>
 ```
 
-Run node with wire logging (while `cure3.js` is up):
+Run node with wire logging (while `curenode.js` is up):
 
 ```powershell
 $env:CURE_LOG_TX='1'
-node cure3.js -d data-cure4
+node curenode.js -d data-cure4
 ```
 
 Wallet success means signed + mempool/broadcast attempted; network acceptance needs peers to accept the wire format and miners to include the tx.
@@ -222,4 +222,4 @@ Wallet success means signed + mempool/broadcast attempted; network acceptance ne
 ## Legacy runners
 
 - `curecoin-node.js` — unchanged (no shared genesis module)
-- `cure2.js` — reference only; use `cure3.js` instead
+- `cure2.js` — reference only; use `curenode.js` instead
