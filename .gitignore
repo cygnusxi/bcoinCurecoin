@@ -21,6 +21,7 @@ node_modules/
 # Environment and secrets
 .env
 .env.*
+.wallet-admin-token
 
 # Logs
 npm-debug.log*
@@ -49,6 +50,8 @@ data-*/
 data*/
 *.ldb
 *.db
+
+# Local Curecoin Core reference tree (do not commit)
 CurecoinSource-master/
 
 # Python / Flask dashboard artifacts

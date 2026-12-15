@@ -8,12 +8,28 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { readWalletAdminToken, appendWalletToken } = require('./lib/curecoin/wallet-admin-token');
 
 const WALLET_URL = 'http://127.0.0.1:9913';
 const RPC_URL = 'http://127.0.0.1:9912';
 const WALLET_ID = 'primary';
 const COIN = 1_000_000;
 const SEND_DEBUG_LOG = path.join(__dirname, 'logs', 'send-debug.jsonl');
+
+function resolveDataPrefix() {
+  for (let i = 0; i < process.argv.length; i++) {
+    const arg = process.argv[i];
+    if ((arg === '-d' || arg === '--data-dir') && process.argv[i + 1])
+      return path.resolve(process.argv[i + 1]);
+    if (arg.startsWith('--data-dir='))
+      return path.resolve(arg.slice('--data-dir='.length));
+  }
+  if (process.env.CURE_DATA_PREFIX)
+    return path.resolve(process.env.CURE_DATA_PREFIX);
+  return path.resolve('data-cure4');
+}
+
+const walletAdminToken = readWalletAdminToken(resolveDataPrefix());
 
 function debugSend(event, data) {
   if (process.env.CURE_DEBUG_SEND !== '1')
@@ -34,15 +50,17 @@ function debugSend(event, data) {
 function rpc(method, endpoint, data = null, useRpcPort = false) {
   return new Promise((resolve) => {
     const baseUrl = useRpcPort ? RPC_URL : WALLET_URL;
-    const url = new URL(endpoint, baseUrl);
+    let reqPath = endpoint;
+    if (!useRpcPort && walletAdminToken)
+      reqPath = appendWalletToken(reqPath, walletAdminToken);
+    const url = new URL(reqPath, baseUrl);
     const options = {
       hostname: url.hostname,
       port: url.port,
       path: url.pathname + url.search,
       method: method,
       headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Basic ' + Buffer.from('x:x').toString('base64')
+        'Content-Type': 'application/json'
       }
     };
 

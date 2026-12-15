@@ -40,7 +40,8 @@ $env:CURE_PLAIN_LOG='1'; node curenode.js -d data-cure4
 | P2P | 9911 | Curecoin mainnet peers |
 | Node HTTP | 9912 | Chain, mempool, `POST /broadcast` |
 | Wallet HTTP | 9913 | `primary` wallet, send API |
-| HTTP auth | `x:x` | Default bcoin wallet/node credentials |
+| Wallet HTTP auth | Admin token | `curenode.js` writes `<datadir>/.wallet-admin-token` (gitignored); sent as `?token=` on wallet API. CORS disabled on 9912/9913. |
+| Node HTTP auth | None on loopback | Default bcoin: no HTTP auth when bound to `127.0.0.1` |
 
 ## Mainnet send (confirmed on network)
 

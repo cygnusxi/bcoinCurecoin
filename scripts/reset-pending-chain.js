@@ -8,20 +8,33 @@
  */
 
 const http = require('http');
+const path = require('path');
+const { readWalletAdminToken, appendWalletToken } = require('../lib/curecoin/wallet-admin-token');
 
 const WALLET = 'http://127.0.0.1:9913';
 const NODE = 'http://127.0.0.1:9912';
-const AUTH = 'Basic ' + Buffer.from('x:x').toString('base64');
 
-function request(method, base, path, body) {
+function resolveDataPrefix() {
+  if (process.env.CURE_DATA_PREFIX)
+    return path.resolve(process.env.CURE_DATA_PREFIX);
+  return path.resolve('data-cure4');
+}
+
+const walletAdminToken = readWalletAdminToken(resolveDataPrefix());
+
+function request(method, base, reqPath, body) {
   return new Promise((resolve, reject) => {
-    const url = new URL(path, base);
+    const isWallet = base === WALLET;
+    const withToken = isWallet && walletAdminToken
+      ? appendWalletToken(reqPath, walletAdminToken)
+      : reqPath;
+    const url = new URL(withToken, base);
     const req = http.request({
       hostname: url.hostname,
       port: url.port,
       path: url.pathname + url.search,
       method,
-      headers: { Authorization: AUTH, 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json' }
     }, (res) => {
       let data = '';
       res.on('data', (c) => { data += c; });

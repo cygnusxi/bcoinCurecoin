@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const path = require('path');
 const bcoin = require('./lib/bcoin');
 const Network = bcoin.Network;
@@ -10,6 +11,7 @@ const { createTelemetry } = require('./lib/curecoin/telemetry');
 const { createConsoleDashboard, CHAIN_TIP } = require('./lib/curecoin/console-dashboard');
 const { resolveDataPrefix, shortenPath } = require('./lib/curecoin/data-prefix');
 const { startWebDashboard } = require('./lib/curecoin/web-dashboard');
+const { writeWalletAdminToken } = require('./lib/curecoin/wallet-admin-token');
 const { RELEASE, USER_AGENT } = require('./lib/curecoin/version');
 
 const telemetry = createTelemetry({ script: 'curenode' });
@@ -43,6 +45,9 @@ let dataSource;
 });
 
 async function startNode() {
+const walletAdminToken = crypto.randomBytes(32).toString('hex');
+writeWalletAdminToken(dataPrefix, walletAdminToken);
+
 const node = new bcoin.FullNode({
   network: 'curecoin',
   db: 'leveldb',
@@ -50,7 +55,8 @@ const node = new bcoin.FullNode({
   argv: true,
   indexTX: true,
   indexAddress: true,
-  cors: true,
+  cors: false,
+  walletCors: false,
   memory: false,
   workers: true,
   workerSize: 8,
@@ -73,7 +79,8 @@ const node = new bcoin.FullNode({
   plugins: [walletPlugin],
   loader: require,
   wallet: true,
-  walletAuth: false,
+  walletWalletAuth: true,
+  walletAdminToken: walletAdminToken,
   walletHttpPort: 9913,
   witness: false
 });
@@ -135,6 +142,7 @@ function logPoolError(err) {
     if (process.env.CURE_NO_WEB !== '1') {
       webDash = startWebDashboard({
         uiDir: path.join(__dirname, 'dashboard'),
+        walletAdminToken,
         onLog: (msg) => {
           if (plainLog)
             console.log(msg);
