@@ -115,21 +115,8 @@ After **code changes** to tx serialization or relay, **restart** `curenode.js` b
 | [scripts/compare-curecore.js](scripts/compare-curecore.js) | Print Core vs local parity notes |
 | [scripts/verify-broadcast-tx.js](scripts/verify-broadcast-tx.js) | Local mempool insert test |
 | [CureWalletManager.py](CureWalletManager.py) | Wallet helper; saves `logs/tx-<hash>.hex` |
-| [cure-dashboard/app.py](cure-dashboard/app.py) | Local Flask UI (status + send) on port 5050 |
 
-Web dashboard (with `curenode.js` running):
-
-```powershell
-# From repository root
-cd bcoinCurecoin
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1   # macOS/Linux: source .venv/bin/activate
-pip install -r cure-dashboard\requirements.txt
-python cure-dashboard\app.py
-# Open http://127.0.0.1:5050
-```
-
-Send rules match `send-curecoin.js` (mempool guard; optional “allow chained send” in the UI).
+Web dashboard (with `curenode.js` running): **[http://127.0.0.1:5050](http://127.0.0.1:5050)** — started automatically unless `CURE_NO_WEB=1`. Send rules match `send-curecoin.js` (mempool guard; optional “allow chained send” in the UI).
 
 Optional trace logging: `CURE_LOG_TX=1` (see environment table below).
 

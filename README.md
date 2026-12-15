@@ -23,7 +23,7 @@ node curenode.js -d data-cure4
 
 ### Web dashboard
 
-With the node running, open **[http://127.0.0.1:5050](http://127.0.0.1:5050)** (built-in UI started by `curenode.js`). An optional legacy Flask UI lives in [`cure-dashboard/`](cure-dashboard/app.py) on the same port if run separately.
+With the node running, open **[http://127.0.0.1:5050](http://127.0.0.1:5050)** (built-in UI started by `curenode.js`). Disable with `CURE_NO_WEB=1` if needed.
 
 ### Alpha / testnet disclaimer
 
